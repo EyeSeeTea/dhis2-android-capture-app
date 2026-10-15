@@ -3,7 +3,7 @@
 EyeSeeTea fork of the DHIS2 Android Capture app for the OCA client.
 
 - **Flavor:** `oca` (app ID: `oca.com.dhis2`)
-- **Current version:** `3.4.2-oca-fork-1`
+- **Current version:** `3.4.2-oca-fork-2`
 - **Upstream:** dhis2/dhis2-android-capture-app
 - **Baseline branch:** `develop-eyeseetea` (shared EyeSeeTea baseline, never client-specific)
 - **SDK fork:** EyeSeeTea/dhis2-android-sdk `1.14.2-eyeseetea-fork-4` (JitPack; adds the synced data retention purge and the disabled-account login fix on top of `fork-1`, which `develop-eyeseetea` uses)
