@@ -12,7 +12,11 @@
 
         <variable
             name="presenter"
-            type="org.dhis2.usescases.datasets.datasetInitial.DataSetInitialPresenter" />
+            type="org.dhis2.usescases.datasets.datasetInitial.DataSetInitialContract.Presenter" />
+
+        <variable
+            name="action"
+            type="org.dhis2.usescases.datasets.datasetInitial.DataSetInitialContract.Action" />
 
     </data>
 
