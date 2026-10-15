@@ -7,100 +7,122 @@
 
         <import type="android.view.View" />
 
+        <import type="android.graphics.drawable.Drawable" />
+
         <variable
-            name="presenter"
-            type="org.dhis2.usescases.datasets.datasetDetail.DataSetDetailPresenter" />
+            name="viewModel"
+            type="org.dhis2.usescases.datasets.datasetDetail.datasetList.DataSetListViewModel" />
 
         <variable
             name="dataset"
             type="org.dhis2.usescases.datasets.datasetDetail.DataSetDetailModel" />
     </data>
 
-    <androidx.constraintlayout.widget.ConstraintLayout
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:padding="10dp"
-        android:paddingStart="16dp"
-        android:paddingTop="10dp"
-        android:paddingEnd="16dp">
+        android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/OrgUnit"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:fontFamily="@font/rubik_regular"
-            android:text='@{dataset.nameOrgUnit}'
-            android:textColor="@color/black_de0"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            app:layout_constraintEnd_toStartOf="@id/status_text"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            tools:text="Org Unit" />
+        <androidx.compose.ui.platform.ComposeView
+            android:id="@+id/composeView"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
 
-        <TextView
-            android:id="@+id/Period"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:fontFamily="@font/rubik_regular"
-            android:text='@{dataset.namePeriod}'
-            android:textColor="@color/black_de0"
-            android:textSize="14sp"
-            android:textStyle="bold"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toStartOf="@id/status_text"
-            app:layout_constraintTop_toBottomOf="@id/OrgUnit"
-            tools:text="Period" />
-
-        <TextView
-            android:id="@+id/optionCombo"
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardView"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:fontFamily="@font/rubik_regular"
-            android:layout_weight="1"
-            android:gravity="end"
-            android:text='@{dataset.nameCatCombo.equals("default")?"":dataset.nameCatCombo}'
-            android:textColor="@color/black_de0"
-            android:textSize="12sp"
-            app:layout_constraintTop_toBottomOf="@id/Period"
-            tools:text="Cat combo" />
+            android:onClick="@{() -> viewModel.openDataSet(dataset)}"
+            app:cardBackgroundColor="@android:color/transparent"
+            app:cardElevation="0dp"
+            app:rippleColor="@color/rippleColor"
+            tools:style="@style/CardView">
 
+            <androidx.constraintlayout.widget.ConstraintLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:minHeight="60dp">
 
-        <ImageView
-            android:id="@+id/sync_icon"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            app:stateIcon='@{dataset.state}'
-            tools:ignore="ContentDescription"
-            tools:src="@drawable/ic_sync" />
+                <ImageView
+                    android:id="@+id/dataSetStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="19dp"
+                    android:layout_marginTop="18dp"
+                    app:dataSetStatus='@{dataset.isComplete()}'
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent"
+                    tools:ignore="ContentDescription" />
 
-        <ImageView
-            android:id="@+id/status_icon"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="8dp"
-            android:tint="@color/text_black_333"
-            app:layout_constraintEnd_toStartOf="@id/sync_icon"
-            app:layout_constraintTop_toTopOf="parent"
-            tools:ignore="ContentDescription"
-            tools:src="@drawable/ic_edit" />
-        <TextView
-            android:id="@+id/status_text"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:maxWidth="50dp"
-            android:layout_gravity="center"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="8dp"
-            android:fontFamily="@font/rubik_regular"
-            android:textSize="9sp"
-            android:gravity="end"
-            android:textColor="@color/text_black_333"
-            app:layout_constraintBottom_toBottomOf="@id/status_icon"
-            app:layout_constraintEnd_toStartOf="@id/status_icon"
-            app:layout_constraintTop_toTopOf="@id/status_icon"
-            tools:text="@string/event_open" />
-    </androidx.constraintlayout.widget.ConstraintLayout>
+                <TextView
+                    android:id="@+id/dataSetPeriod"
+                    android:layout_width="0dp"
+                    android:layout_height="24dp"
+                    android:layout_marginStart="35dp"
+                    android:gravity="bottom"
+                    android:text='@{dataset.namePeriod}'
+                    android:textColor="@color/textPrimary"
+                    android:textSize="14sp"
+                    android:textStyle="normal"
+                    app:layout_constraintEnd_toStartOf="@+id/sync_icon"
+                    app:layout_constraintStart_toEndOf="@id/dataSetStatus"
+                    app:layout_constraintTop_toTopOf="parent"
+                    tools:text="Nov. 2020" />
+
+                <TextView
+                    android:id="@+id/orgUnit"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp"
+                    android:text='@{dataset.nameOrgUnit}'
+                    android:textColor="@color/textSecondary"
+                    android:textSize="12sp"
+                    android:visibility="@{dataset.displayOrgUnitName ? View.VISIBLE : View.GONE}"
+                    app:layout_constraintEnd_toStartOf="@id/sync_icon"
+                    app:layout_constraintStart_toStartOf="@id/dataSetPeriod"
+                    app:layout_constraintTop_toBottomOf="@id/dataSetPeriod"
+                    tools:text="Ngelehun CHC" />
+
+                <TextView
+                    android:id="@+id/optionCombo"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginBottom="13dp"
+                    android:text='@{dataset.nameCatCombo}'
+                    android:textColor="@color/textSecondary"
+                    android:textSize="12sp"
+                    android:visibility='@{dataset.nameCatCombo.equals("default") ? View.GONE : View.VISIBLE}'
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintEnd_toStartOf="@id/sync_icon"
+                    app:layout_constraintStart_toStartOf="@id/dataSetPeriod"
+                    app:layout_constraintTop_toBottomOf="@id/orgUnit"
+                    tools:text="APHIAplus, Improve access to clean water" />
+
+                <ImageView
+                    android:id="@+id/sync_icon"
+                    style="@style/ActionIconSmallPadding"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:layout_marginEnd="14dp"
+                    android:onClick="@{() -> viewModel.syncDataSet(dataset)}"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintTop_toTopOf="parent"
+                    app:stateIcon='@{dataset.state}'
+                    tools:ignore="ContentDescription"
+                    tools:src="@drawable/ic_sync" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:background="@color/divider_bg"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="@id/dataSetPeriod" />
+            </androidx.constraintlayout.widget.ConstraintLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+    </LinearLayout>
+
 </layout>

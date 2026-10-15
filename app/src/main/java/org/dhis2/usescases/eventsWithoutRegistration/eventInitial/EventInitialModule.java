@@ -5,74 +5,126 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.squareup.sqlbrite2.BriteDatabase;
-
-import org.dhis2.data.dagger.PerActivity;
-import org.dhis2.data.forms.EventRepository;
-import org.dhis2.data.forms.FormRepository;
-import org.dhis2.data.forms.RulesRepository;
-import org.dhis2.data.schedulers.SchedulerProvider;
-import org.dhis2.usescases.eventsWithoutRegistration.eventSummary.EventSummaryRepository;
-import org.dhis2.usescases.eventsWithoutRegistration.eventSummary.EventSummaryRepositoryImpl;
+import org.dhis2.R;
+import org.dhis2.commons.di.dagger.PerActivity;
+import org.dhis2.commons.matomo.MatomoAnalyticsController;
+import org.dhis2.commons.prefs.PreferenceProvider;
+import org.dhis2.commons.prefs.PreferenceProviderImpl;
+import org.dhis2.commons.resources.DhisPeriodUtils;
+import org.dhis2.commons.resources.MetadataIconProvider;
+import org.dhis2.commons.resources.ResourceManager;
+import org.dhis2.commons.schedulers.SchedulerProvider;
+import org.dhis2.form.data.RulesUtilsProvider;
+import org.dhis2.form.data.metadata.FileResourceConfiguration;
+import org.dhis2.form.data.metadata.OptionSetConfiguration;
+import org.dhis2.form.data.metadata.OrgUnitConfiguration;
+import org.dhis2.form.ui.FieldViewModelFactory;
+import org.dhis2.form.ui.FieldViewModelFactoryImpl;
+import org.dhis2.form.ui.provider.AutoCompleteProviderImpl;
+import org.dhis2.form.ui.provider.DisplayNameProviderImpl;
+import org.dhis2.form.ui.provider.HintProviderImpl;
+import org.dhis2.form.ui.provider.KeyboardActionProviderImpl;
+import org.dhis2.form.ui.provider.LegendValueProviderImpl;
+import org.dhis2.form.ui.provider.UiEventTypesProviderImpl;
+import org.dhis2.mobileProgramRules.EvaluationType;
+import org.dhis2.mobileProgramRules.RuleEngineHelper;
+import org.dhis2.usescases.eventsWithoutRegistration.eventCapture.EventFieldMapper;
+import org.dhis2.utils.analytics.AnalyticsHelper;
 import org.hisp.dhis.android.core.D2;
-import org.hisp.dhis.rules.RuleExpressionEvaluator;
 
 import dagger.Module;
 import dagger.Provides;
 
-/**
- * QUADRAM. Created by Cristian on 13/02/2018.
- */
-@PerActivity
 @Module
 public class EventInitialModule {
 
+    private final EventInitialContract.View view;
+    private final String stageUid;
     @Nullable
-    private String eventUid;
+    private final String eventUid;
 
-    public EventInitialModule(@Nullable String eventUid) {
+    public EventInitialModule(@NonNull EventInitialContract.View view,
+                              @Nullable String eventUid,
+                              String stageUid) {
+        this.view = view;
         this.eventUid = eventUid;
+        this.stageUid = stageUid;
     }
 
     @Provides
     @PerActivity
-    EventInitialContract.View provideView(EventInitialContract.View activity) {
-        return activity;
+    EventInitialPresenter providesPresenter(@NonNull RulesUtilsProvider rulesUtilsProvider,
+                                            @NonNull EventInitialRepository eventInitialRepository,
+                                            @NonNull SchedulerProvider schedulerProvider,
+                                            @NonNull PreferenceProvider preferenceProvider,
+                                            @NonNull AnalyticsHelper analyticsHelper,
+                                            @NonNull MatomoAnalyticsController matomoAnalyticsController,
+                                            @NonNull EventFieldMapper eventFieldMapper) {
+        return new EventInitialPresenter(
+                view,
+                rulesUtilsProvider,
+                eventInitialRepository,
+                schedulerProvider,
+                preferenceProvider,
+                analyticsHelper,
+                matomoAnalyticsController,
+                eventFieldMapper);
     }
 
     @Provides
     @PerActivity
-    EventInitialContract.Presenter providesPresenter(@NonNull EventSummaryRepository eventSummaryRepository,
-                                                     @NonNull EventInitialRepository eventInitialRepository,
-                                                     @NonNull SchedulerProvider schedulerProvider) {
-        return new EventInitialPresenter(eventSummaryRepository, eventInitialRepository, schedulerProvider);
-    }
-
-
-    @Provides
-    @PerActivity
-    EventSummaryRepository eventSummaryRepository(@NonNull Context context,
-                                                  @NonNull BriteDatabase briteDatabase,
-                                                  @NonNull FormRepository formRepository, D2 d2) {
-        return new EventSummaryRepositoryImpl(context, briteDatabase, formRepository, eventUid, d2);
-    }
-
-    @Provides
-    FormRepository formRepository(@NonNull BriteDatabase briteDatabase,
-                                  @NonNull RuleExpressionEvaluator evaluator,
-                                  @NonNull RulesRepository rulesRepository,
-                                  @NonNull D2 d2) {
-        return new EventRepository(briteDatabase, evaluator, rulesRepository, eventUid, d2);
-    }
-
-    @Provides
-    RulesRepository rulesRepository(@NonNull BriteDatabase briteDatabase, @NonNull D2 d2) {
-        return new RulesRepository(d2);
+    EventFieldMapper provideFieldMapper(Context context, FieldViewModelFactory fieldFactory) {
+        return new EventFieldMapper(fieldFactory, context.getString(R.string.field_is_mandatory));
     }
 
     @Provides
     @PerActivity
-    EventInitialRepository eventDetailRepository(D2 d2) {
-        return new EventInitialRepositoryImpl(eventUid, d2);
+    FieldViewModelFactory fieldFactory(
+            Context context,
+            D2 d2,
+            ResourceManager resourceManager,
+            DhisPeriodUtils periodUtils,
+            PreferenceProvider preferenceProvider
+    ) {
+        return new FieldViewModelFactoryImpl(
+                new HintProviderImpl(context),
+                new DisplayNameProviderImpl(
+                        new OptionSetConfiguration(d2),
+                        new OrgUnitConfiguration(d2),
+                        new FileResourceConfiguration(d2),
+                        periodUtils
+                ),
+                new UiEventTypesProviderImpl(),
+                new KeyboardActionProviderImpl(),
+                new LegendValueProviderImpl(d2, resourceManager),
+                new AutoCompleteProviderImpl(preferenceProvider)
+        );
+    }
+
+    @Provides
+    @PerActivity
+    EventInitialRepository eventDetailRepository(
+            D2 d2,
+            @NonNull FieldViewModelFactory fieldViewModelFactory,
+            @Nullable RuleEngineHelper ruleEngineHelper,
+            MetadataIconProvider metadataIconProvider
+    ) {
+        return new EventInitialRepositoryImpl(eventUid,
+                stageUid,
+                d2,
+                fieldViewModelFactory,
+                ruleEngineHelper,
+                metadataIconProvider);
+    }
+
+    @Provides
+    @PerActivity
+    @Nullable
+    RuleEngineHelper ruleEngineRepository(D2 d2) {
+        if (eventUid == null) return null;
+        return new RuleEngineHelper(
+                new EvaluationType.Event(eventUid),
+                new org.dhis2.mobileProgramRules.RulesRepository(d2)
+        );
     }
 }

@@ -2,6 +2,7 @@
 
 package org.dhis2.utils.analytics
 
+const val DATA_STORE_ANALYTICS_PERMISSION_KEY = "analytics_permission"
 const val USER_PROPERTY_SERVER = "serverUrl"
 const val USER_PROPERTY_NAME = "userName"
 
@@ -64,3 +65,5 @@ const val INFO_DATASET_TABLE = "info_dataSet_table"
 const val API_CALL = "api_call"
 const val API_CALL_RESPONSE_CODE = "api_call_response_code"
 const val API_CALL_ENDPOINT = "api_call_endpoint"
+const val METADATA_TIME = "metadata_time"
+const val DATA_TIME = "data_time"

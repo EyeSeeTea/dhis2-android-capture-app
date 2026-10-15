@@ -1,0 +1,63 @@
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="title_activity_home">Accueil</string>
+
+    <string name="distribution">Distribution</string>
+    <string name="discard">Abandonner</string>
+    <string name="correction">Correction</string>
+
+    <!-- Sign in -->
+    <string name="username">Nom d\'utilisateur</string>
+
+    <!-- FloatingActionButtons -->
+    <string name="review">Vérifier</string>
+
+    <string name="search">Rechercher un produit</string>
+    <string name="delete">Supprimer</string>
+    <string name="ok">Ok</string>
+    <string name="cancel">Annuler</string>
+
+    <string name="from">A partir de</string>
+    <string name="to">Livrer à</string>
+    <!-- Languages -->
+
+    <!-- Settings -->
+
+    <!-- Stock table -->
+    <string name="quantity">Quantité</string>
+
+    <string name="transaction_completed">
+La transaction a été effectuée avec succès.</string>
+
+    <!-- Content descriptions for accessibility -->
+
+    <string name="confirm_transaction_label">Confirmer</string>
+
+    <string name="stock_on_hand_exceeded_message">
+Stock disponible ne peut être dépassé</string>
+
+    <string name="speech_network_error">Erreur réseau</string>
+    <string name="unknown_speech_error">Une erreur inconnue s\'est produite.</string>
+    <string name="login_error_bad_credentials">Le nom d\'utilisatuer et/ou mot de passe est incorrect</string>
+    <string name="login_error_unknown_host">Serveur inconnu</string>
+    <string name="online_search_parsing_error">Erreur lors de l\'analyse des résultats</string>
+    <string name="error_many_requests">Le serveur est un peu occupé en ce moment. Veuillez essayer un peu plus tard.</string>
+    <string name="error_already_authenticated">L\'utilisateur est déjà connecté</string>
+    <string name="error_api_invalid_query">La requête du serveur n\'est pas valide.</string>
+    <string name="error_import_logout">Veuillez vous déconnecter pour importer une nouvelle base de données.</string>
+    <string name="error_user_no_authenticated">Il n\'y a pas d\'utilisateur authentifié.</string>
+    <string name="error_user_no_authenticated_offline">Aucun utilisateur n\'est authentifié hors ligne.</string>
+    <string name="error_different_offline_user">Vous essayez de vous connecter hors ligne avec un autre utilisateur.</string>
+    <string name="error_null_url">L\'URL du serveur est manquante. Veuillez saisir l\'URL.</string>
+    <string name="error_server_malformed">L\'URL du serveur n\'est pas bien formée. S\'il te plaît vérifie l\' addresse</string>
+    <string name="error_account_disabled">Votre compte utilisateur a été désactivé. S\'il s\'agit d\'une erreur, contactez votre administrateur.</string>
+    <string name="error_account_locked">Votre compte utilisateur est verrouillé. S\'il s\'agit d\'une erreur, contactez votre administrateur.</string>
+    <string name="error_ssl">Il y a un problème avec les certificats du serveur. Veuillez contacter votre administrateur.</string>
+    <string name="done_task">Accueil</string>
+    <string name="back">Précédent</string>
+    <string name="not_saved">Non enregistré!</string>
+    <string name="count">Décompte</string>
+    <string name="under_review">Revoir</string>
+    <string name="formatting_error">Erreur de formattage</string>
+    <string name="invalid_possitive_zero">Seuls les nombres positifs ou zéro sont autorisés</string>
+    <string name="leading_zero_error">Les zéros non significatifs ne sont pas autorisés</string>
+</resources>

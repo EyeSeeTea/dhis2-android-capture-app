@@ -1,165 +1,672 @@
 package org.dhis2.utils.granularsync
 
-import androidx.work.WorkManager
-import com.nhaarman.mockitokotlin2.doReturn
-import com.nhaarman.mockitokotlin2.mock
-import com.nhaarman.mockitokotlin2.whenever
+import android.content.Context
+import androidx.arch.core.executor.testing.InstantTaskExecutorRule
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.Observer
+import androidx.work.WorkInfo
+import io.reactivex.Completable
 import io.reactivex.Single
-import java.util.Collections
-import java.util.Date
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.dhis2.commons.sync.ConflictType
+import org.dhis2.commons.sync.SyncContext
+import org.dhis2.commons.viewmodel.DispatcherProvider
 import org.dhis2.data.schedulers.TrampolineSchedulerProvider
+import org.dhis2.data.service.workManager.WorkManagerController
+import org.dhis2.mobile.sync.data.SyncBackgroundJobAction
+import org.dhis2.usescases.sms.SmsSendingService
+import org.dhis2.utils.granularsync.data.GranularSyncRepository
+import org.dhis2.utils.granularsync.domain.MissingSyncTargetException
+import org.dhis2.utils.granularsync.domain.SyncStatus
+import org.dhis2.utils.granularsync.domain.SyncStatusData
+import org.dhis2.utils.granularsync.ui.SyncUiState
+import org.dhis2.utils.granularsync.ui.SyncUiStateMapper
 import org.hisp.dhis.android.core.D2
-import org.hisp.dhis.android.core.arch.repositories.`object`.ReadOnlyOneObjectRepositoryFinalImpl
-import org.hisp.dhis.android.core.common.Access
-import org.hisp.dhis.android.core.common.DataAccess
-import org.hisp.dhis.android.core.common.FeatureType
 import org.hisp.dhis.android.core.common.ObjectWithUid
 import org.hisp.dhis.android.core.common.State
-import org.hisp.dhis.android.core.program.AccessLevel
-import org.hisp.dhis.android.core.program.Program
-import org.hisp.dhis.android.core.program.ProgramCollectionRepository
-import org.hisp.dhis.android.core.program.ProgramModule
-import org.hisp.dhis.android.core.program.ProgramType
-import org.hisp.dhis.android.core.trackedentity.TrackedEntityInstance
-import org.hisp.dhis.android.core.trackedentity.TrackedEntityType
+import org.hisp.dhis.android.core.dataset.DataSet
+import org.hisp.dhis.android.core.dataset.DataSetElement
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
-import org.mockito.BDDMockito.then
+import org.mockito.ArgumentMatchers.anyList
 import org.mockito.Mockito
-import org.mockito.Mockito.mock
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doThrow
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import org.koin.dsl.module
+import java.util.Date
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class GranularSyncPresenterTest {
+    @get:Rule
+    var instantTaskExecutorRule = InstantTaskExecutorRule()
 
-    private val d2 = mock(D2::class.java)
-    private val view = mock(GranularSyncContracts.View::class.java)
+    private val d2: D2 = Mockito.mock(D2::class.java, Mockito.RETURNS_DEEP_STUBS)
+    private val view = Mockito.mock(GranularSyncContracts.View::class.java)
+    private val repository: GranularSyncRepository = mock()
     private val trampolineSchedulerProvider = TrampolineSchedulerProvider()
-    private val workManager = mock(WorkManager::class.java)
-    private val programRepoMock = mock(ReadOnlyOneObjectRepositoryFinalImpl::class.java)
+    private val testingDispatcher = UnconfinedTestDispatcher()
+    private val testDispatcher: DispatcherProvider =
+        mock {
+            on { io() } doReturn testingDispatcher
+            on { ui() } doReturn testingDispatcher
+        }
+    private val workManager = Mockito.mock(WorkManagerController::class.java)
+    private val smsSyncProvider: SMSSyncProvider = mock()
+    private val mapper: SyncUiStateMapper = mock()
+    private val context: Context = mock()
+    private val syncContext: SyncContext = SyncContext.Global()
+    private val syncBackgroundJobAction: SyncBackgroundJobAction = mock()
 
-    private val testProgram = getProgram()
+    @Before
+    fun setUp() {
+        startKoin {
+            modules(
+                module {
+                    single<SyncBackgroundJobAction> { syncBackgroundJobAction }
+                },
+            )
+        }
+        Dispatchers.setMain(testingDispatcher)
+        runBlocking {
+            whenever(repository.getSyncStatus(anyOrNull())) doReturn
+                SyncStatusData(
+                    syncState = SyncStatus.SYNCED,
+                    lastSyncDate = null,
+                    content = emptyList(),
+                    targetName = "",
+                )
+        }
+        whenever(mapper.toUiState(any(), any())) doReturn
+            SyncUiState(
+                syncState = SyncStatus.SYNCED,
+                title = "Title",
+                lastSyncDate = null,
+                message = null,
+                mainActionLabel = null,
+                secondaryActionLabel = null,
+                content = emptyList(),
+            )
+    }
 
-    @Test
-    fun simplePresenterTest() {
-        // GIVEN
-        val presenter = GranularSyncPresenterImpl(
-            d2,
-            trampolineSchedulerProvider,
-            SyncStatusDialog.ConflictType.PROGRAM,
-            "test_uid",
-            null,
-            null,
-            null,
-            workManager
-        )
-        Mockito.`when`(d2.programModule()).thenReturn(mock(ProgramModule::class.java))
-        Mockito.`when`(d2.programModule().programs())
-            .thenReturn(mock(ProgramCollectionRepository::class.java))
-        Mockito.`when`(d2.programModule().programs().uid("test_uid"))
-            .thenReturn(programRepoMock as ReadOnlyOneObjectRepositoryFinalImpl<Program>?)
-        Mockito.`when`(d2.programModule().programs().uid("test_uid").get())
-            .thenReturn(Single.just(testProgram))
-        // WHEN
-        presenter.configure(view)
-        // THEN
-        then(view).should().showTitle("DISPLAY_NAME")
+    @After
+    fun tearDown() {
+        stopKoin()
+        Dispatchers.resetMain()
     }
 
     @Test
     fun `should return tracker program error state`() {
-        val presenter = GranularSyncPresenterImpl(
-            d2,
-            trampolineSchedulerProvider,
-            SyncStatusDialog.ConflictType.PROGRAM,
-            "test_uid",
-            null,
-            null,
-            null,
-            workManager
-        )
-
-        whenever(d2.programModule()) doReturn mock()
-        whenever(d2.programModule().programs()) doReturn mock()
-        whenever(d2.programModule().programs().uid("test_uid")) doReturn mock()
-        whenever(d2.programModule().programs().uid("test_uid").get()) doReturn Single.just(
-            getProgram()
-        )
-
-        whenever(d2.trackedEntityModule()) doReturn mock()
-        whenever(d2.trackedEntityModule().trackedEntityInstances()) doReturn mock()
-        whenever(
-            d2.trackedEntityModule().trackedEntityInstances().byProgramUids(
-                Collections.singletonList("test_uid")
+        val presenter =
+            GranularSyncPresenter(
+                d2,
+                view,
+                repository,
+                trampolineSchedulerProvider,
+                testDispatcher,
+                SyncContext.TrackerProgram("test_uid"),
+                workManager,
+                smsSyncProvider,
+                mapper,
             )
-        ) doReturn mock()
 
-        whenever(
-            d2.trackedEntityModule().trackedEntityInstances().byProgramUids(
-                Collections.singletonList("test_uid")
-            ).byState()
-        ) doReturn mock()
-        whenever(
-            d2.trackedEntityModule().trackedEntityInstances().byProgramUids(
-                Collections.singletonList("test_uid")
-            ).byState().`in`(State.ERROR)
-        ) doReturn mock()
-        whenever(
-            d2.trackedEntityModule().trackedEntityInstances().byProgramUids(
-                Collections.singletonList("test_uid")
-            ).byState().`in`(State.ERROR).blockingGet()
-        ) doReturn getListOfTEIsWithError()
-        val testSubscriber = presenter.getState().test()
+        val mockedStatusData =
+            SyncStatusData(
+                syncState = SyncStatus.ERROR,
+                lastSyncDate = Date(),
+                content = emptyList(),
+                targetName = "test",
+            )
+        val mockedState =
+            SyncUiState(
+                syncState = SyncStatus.ERROR,
+                title = "Title",
+                lastSyncDate = SyncDate(Date()),
+                message = "message",
+                mainActionLabel = "action 1",
+                secondaryActionLabel = "action 2",
+                content = emptyList(),
+            )
+        runBlocking {
+            whenever(repository.getSyncStatus(anyOrNull())) doReturn mockedStatusData
+        }
+        whenever(mapper.toUiState(any(), any())) doReturn mockedState
 
-        testSubscriber.assertSubscribed()
-        testSubscriber.assertValueCount(1)
-        testSubscriber.assertValue(State.ERROR)
+        presenter.refreshContent()
+        val result = presenter.currentState.value
+        assertEquals(mockedState, result)
     }
 
-    private fun getListOfTEIsWithError(): MutableList<TrackedEntityInstance> {
-        return mutableListOf(
-            TrackedEntityInstance.builder()
-                .uid("tei_uid")
-                .organisationUnit("org_unit")
-                .trackedEntityType("te_type")
-                .state(State.ERROR)
-                .build()
+    @Test
+    fun `should map missing target exception to error ui state`() {
+        val presenter =
+            GranularSyncPresenter(
+                d2,
+                view,
+                repository,
+                trampolineSchedulerProvider,
+                testDispatcher,
+                SyncContext.TrackerProgram("missing_uid"),
+                workManager,
+                smsSyncProvider,
+                mapper,
+            )
+
+        val missingTargetUiState =
+            SyncUiState(
+                syncState = SyncStatus.ERROR,
+                title = "Sync error",
+                lastSyncDate = null,
+                message = "missing_uid not found",
+                mainActionLabel = "Refresh",
+                secondaryActionLabel = "Not now",
+                content = emptyList(),
+            )
+
+        runBlocking {
+            whenever(repository.getSyncStatus(anyOrNull())) doThrow
+                MissingSyncTargetException("missing_uid")
+        }
+        whenever(mapper.missingTargetUiState("missing_uid")) doReturn missingTargetUiState
+
+        presenter.refreshContent()
+
+        assertEquals(missingTargetUiState, presenter.currentState.value)
+    }
+
+    @Test
+    fun `should block sms for some conflict types`() {
+        whenever(
+            smsSyncProvider.isSMSEnabled(any()),
+        ) doReturn true
+
+        val syncContexts =
+            listOf(
+                SyncContext.Global(),
+                SyncContext.GlobalTrackerProgram(""),
+                SyncContext.TrackerProgram(""),
+                SyncContext.TrackerProgramTei(""),
+                SyncContext.Enrollment(""),
+                SyncContext.EnrollmentEvent("", ""),
+                SyncContext.GlobalEventProgram(""),
+                SyncContext.EventProgram(""),
+                SyncContext.Event(""),
+                SyncContext.GlobalDataSet(""),
+                SyncContext.DataSet(""),
+                SyncContext.DataSetInstance("", "", "", ""),
+            )
+
+        syncContexts
+            .map {
+                val enable =
+                    GranularSyncPresenter(
+                        d2,
+                        view,
+                        repository,
+                        trampolineSchedulerProvider,
+                        testDispatcher,
+                        it,
+                        workManager,
+                        smsSyncProvider,
+                        mapper,
+                    ).canSendSMS()
+                it to enable
+            }.forEach { (syncContext, canSendSMS) ->
+                val expected =
+                    when (syncContext.conflictType()) {
+                        ConflictType.ALL -> false
+                        ConflictType.PROGRAM -> false
+                        ConflictType.TEI -> true
+                        ConflictType.EVENT -> true
+                        ConflictType.DATA_SET -> false
+                        ConflictType.DATA_VALUES -> true
+                    }
+                assertEquals(expected, canSendSMS)
+            }
+    }
+
+    @Test
+    fun shouldSmsSyncUsingPlayServices() {
+        val presenter =
+            GranularSyncPresenter(
+                d2,
+                view,
+                repository,
+                trampolineSchedulerProvider,
+                testDispatcher,
+                syncContext,
+                workManager,
+                smsSyncProvider,
+                mapper,
+            )
+
+        val testingMsg = "testingMsg"
+        val testingGateway = "testingGateWay"
+        whenever(smsSyncProvider.isPlayServicesEnabled()) doReturn true
+        whenever(smsSyncProvider.getConvertTask()) doReturn
+            Single.just(
+                ConvertTaskResult.Message(testingMsg),
+            )
+        whenever(smsSyncProvider.getGatewayNumber()) doReturn testingGateway
+        presenter.onSmsSyncClick { }
+
+        verify(smsSyncProvider, times(1)).getConvertTask()
+        verify(view, times(1)).openSmsApp(testingMsg, testingGateway)
+    }
+
+    @Test
+    fun shouldUnregisterReceiverIfSmsNotSent() {
+        val presenter =
+            GranularSyncPresenter(
+                d2,
+                view,
+                repository,
+                trampolineSchedulerProvider,
+                testDispatcher,
+                syncContext,
+                workManager,
+                smsSyncProvider,
+                mapper,
+            )
+
+        presenter.onSmsNotManuallySent(context)
+        verify(smsSyncProvider).unregisterSMSReceiver(context)
+    }
+
+    @Test
+    fun shouldInitDefaultSmsSync() {
+        val presenter =
+            GranularSyncPresenter(
+                d2,
+                view,
+                repository,
+                trampolineSchedulerProvider,
+                testDispatcher,
+                syncContext,
+                workManager,
+                smsSyncProvider,
+                mapper,
+            )
+
+        whenever(smsSyncProvider.isPlayServicesEnabled()) doReturn false
+        whenever(view.checkSmsPermission()) doReturn true
+        whenever(
+            smsSyncProvider.getConvertTask(),
+        ) doReturn Single.just(ConvertTaskResult.Count(1))
+        whenever(smsSyncProvider.smsSender) doReturn mock()
+        whenever(smsSyncProvider.smsSender.submissionId) doReturn 1
+        var testingState: LiveData<List<SmsSendingService.SendingStatus>> =
+            MutableLiveData(emptyList())
+
+        presenter.onSmsSyncClick {
+            testingState = it
+        }
+
+        assertTrue(testingState.value?.isNotEmpty() == true)
+        assertTrue(
+            testingState.value?.get(0)?.state == SmsSendingService.State.WAITING_COUNT_CONFIRMATION,
         )
     }
 
-    private fun getProgram(): Program {
-        return Program.builder()
-            .id(1L)
-            .version(1)
-            .onlyEnrollOnce(true)
-            .enrollmentDateLabel("enrollment_date_label")
-            .displayIncidentDate(false)
-            .incidentDateLabel("incident_date_label")
-            .registration(true)
-            .selectEnrollmentDatesInFuture(true)
-            .dataEntryMethod(false)
-            .ignoreOverdueEvents(false)
-            .selectIncidentDatesInFuture(true)
-            .useFirstStageDuringRegistration(true)
-            .displayFrontPageList(false)
-            .programType(ProgramType.WITH_REGISTRATION)
-            .relatedProgram(ObjectWithUid.create("program_uid"))
-            .trackedEntityType(TrackedEntityType.builder().uid("tracked_entity_type").build())
-            .categoryCombo(ObjectWithUid.create("category_combo_uid"))
-            .access(Access.create(null, null, DataAccess.create(true, true)))
-            .expiryDays(2)
-            .completeEventsExpiryDays(3)
-            .minAttributesRequiredToSearch(1)
-            .maxTeiCountToReturn(2)
-            .featureType(FeatureType.POINT)
-            .accessLevel(AccessLevel.PROTECTED)
-            .shortName("SHORT_NAME")
-            .displayShortName("DISPLAY_SHORT_NAME")
-            .description("DESCRIPTION")
-            .displayDescription("DISPLAY_DESCRIPTION")
-            .uid("test_uid")
-            .code("CODE")
-            .name("NAME")
-            .displayName("DISPLAY_NAME")
-            .created(Date())
-            .lastUpdated(Date())
-            .build()
+    @Test
+    fun shouldSetSmsSent() {
+        val presenter =
+            GranularSyncPresenter(
+                d2,
+                view,
+                repository,
+                trampolineSchedulerProvider,
+                testDispatcher,
+                syncContext,
+                workManager,
+                smsSyncProvider,
+                mapper,
+            )
+
+        whenever(smsSyncProvider.expectsResponseSMS()) doReturn false
+        whenever(smsSyncProvider.smsSender) doReturn mock()
+        whenever(smsSyncProvider.smsSender.markAsSentViaSMS()) doReturn Completable.complete()
+        presenter.onSmsManuallySent(context) {
+        }
+
+        runBlocking {
+            verify(repository).getSyncStatus(anyOrNull())
+        }
     }
+
+    @Test
+    fun shouldWaitForSMSResponse() {
+        val presenter =
+            GranularSyncPresenter(
+                d2,
+                view,
+                repository,
+                trampolineSchedulerProvider,
+                testDispatcher,
+                syncContext,
+                workManager,
+                smsSyncProvider,
+                mapper,
+            )
+
+        whenever(smsSyncProvider.expectsResponseSMS()) doReturn true
+        presenter.onSmsManuallySent(context) {
+        }
+
+        runBlocking {
+            verify(repository, times(0)).getSyncStatus(anyOrNull())
+        }
+    }
+
+    @Test
+    fun shouldConfirmSmsReceived() {
+        val presenter =
+            GranularSyncPresenter(
+                d2,
+                view,
+                repository,
+                trampolineSchedulerProvider,
+                testDispatcher,
+                syncContext,
+                workManager,
+                smsSyncProvider,
+                mapper,
+            )
+
+        whenever(smsSyncProvider.smsSender) doReturn mock()
+        whenever(smsSyncProvider.smsSender.markAsSentViaSMS()) doReturn mock()
+
+        presenter.onConfirmationMessageStateChanged(true)
+
+        runBlocking {
+            verify(repository).getSyncStatus(anyOrNull())
+        }
+    }
+
+    @Test
+    fun shouldInformSmsWasNotReceived() {
+        val presenter =
+            GranularSyncPresenter(
+                d2,
+                view,
+                repository,
+                trampolineSchedulerProvider,
+                testDispatcher,
+                syncContext,
+                workManager,
+                smsSyncProvider,
+                mapper,
+            )
+
+        whenever(smsSyncProvider.smsSender) doReturn mock()
+        whenever(smsSyncProvider.smsSender.markAsSentViaSMS()) doReturn mock()
+
+        presenter.onConfirmationMessageStateChanged(false)
+
+        runBlocking {
+            verify(repository).getSyncStatus(anyOrNull())
+        }
+    }
+
+    @Test
+    fun shouldSyncProgram() {
+        val presenter =
+            GranularSyncPresenter(
+                d2,
+                view,
+                repository,
+                trampolineSchedulerProvider,
+                testDispatcher,
+                SyncContext.TrackerProgram("programUid"),
+                workManager,
+                smsSyncProvider,
+                mapper,
+            )
+
+        val workInfoList = MutableLiveData<List<WorkInfo>>(emptyList())
+        whenever(workManager.getWorkInfosForUniqueWorkLiveData(any())) doReturn workInfoList
+
+        val workInfoObserver: Observer<List<WorkInfo>> = mock()
+        val resultLiveData = presenter.initGranularSync()
+        resultLiveData.observeForever(workInfoObserver)
+
+        verify(workManager).beginUniqueWork(any())
+        verify(workInfoObserver).onChanged(anyList())
+    }
+
+    @Test
+    fun shouldSyncTei() {
+        val presenter =
+            GranularSyncPresenter(
+                d2,
+                view,
+                repository,
+                trampolineSchedulerProvider,
+                testDispatcher,
+                SyncContext.TrackerProgramTei("enrollmentUid"),
+                workManager,
+                smsSyncProvider,
+                mapper,
+            )
+
+        val workInfoList = MutableLiveData<List<WorkInfo>>(emptyList())
+        whenever(workManager.getWorkInfosForUniqueWorkLiveData(any())) doReturn workInfoList
+
+        val workInfoObserver: Observer<List<WorkInfo>> = mock()
+        val resultLiveData = presenter.initGranularSync()
+        resultLiveData.observeForever(workInfoObserver)
+
+        verify(workManager).beginUniqueWork(any())
+        verify(workInfoObserver).onChanged(anyList())
+    }
+
+    @Test
+    fun shouldSyncEvent() {
+        val presenter =
+            GranularSyncPresenter(
+                d2,
+                view,
+                repository,
+                trampolineSchedulerProvider,
+                testDispatcher,
+                SyncContext.Event("eventUid"),
+                workManager,
+                smsSyncProvider,
+                mapper,
+            )
+
+        val workInfoList = MutableLiveData<List<WorkInfo>>(emptyList())
+        whenever(workManager.getWorkInfosForUniqueWorkLiveData(any())) doReturn workInfoList
+
+        val workInfoObserver: Observer<List<WorkInfo>> = mock()
+        val resultLiveData = presenter.initGranularSync()
+        resultLiveData.observeForever(workInfoObserver)
+
+        verify(workManager).beginUniqueWork(any())
+        verify(workInfoObserver).onChanged(anyList())
+    }
+
+    @Test
+    fun shouldSyncDataSet() {
+        val presenter =
+            GranularSyncPresenter(
+                d2,
+                view,
+                repository,
+                trampolineSchedulerProvider,
+                testDispatcher,
+                SyncContext.DataSet("dataSetUid"),
+                workManager,
+                smsSyncProvider,
+                mapper,
+            )
+
+        val workInfoList = MutableLiveData<List<WorkInfo>>(emptyList())
+        whenever(workManager.getWorkInfosForUniqueWorkLiveData(any())) doReturn workInfoList
+
+        val workInfoObserver: Observer<List<WorkInfo>> = mock()
+        val resultLiveData = presenter.initGranularSync()
+        resultLiveData.observeForever(workInfoObserver)
+
+        verify(workManager).beginUniqueWork(any())
+        verify(workInfoObserver).onChanged(anyList())
+    }
+
+    @Test
+    fun shouldSyncDataValues() {
+        val presenter =
+            GranularSyncPresenter(
+                d2,
+                view,
+                repository,
+                trampolineSchedulerProvider,
+                testDispatcher,
+                SyncContext.DataSetInstance(
+                    "dataSetUid",
+                    "periodId",
+                    "orgUnitUid",
+                    "attrOptionComboUid",
+                ),
+                workManager,
+                smsSyncProvider,
+                mapper,
+            )
+
+        val mockedDataSet: DataSet =
+            mock {
+                on { dataSetElements() } doReturn
+                    listOf(
+                        DataSetElement
+                            .builder()
+                            .categoryCombo(ObjectWithUid.create("catComboUid"))
+                            .dataElement(ObjectWithUid.create("dataElementUid"))
+                            .dataSet(ObjectWithUid.create("dataSetUid"))
+                            .build(),
+                    )
+            }
+        whenever(
+            d2
+                .dataSetModule()
+                .dataSets()
+                .withDataSetElements()
+                .uid(any())
+                .blockingGet(),
+        ) doReturn mockedDataSet
+        whenever(
+            d2.categoryModule().categoryOptionCombos().byCategoryComboUid(),
+        ) doReturn mock()
+        whenever(
+            d2
+                .categoryModule()
+                .categoryOptionCombos()
+                .byCategoryComboUid()
+                .`in`(anyList()),
+        ) doReturn mock()
+        whenever(
+            d2
+                .categoryModule()
+                .categoryOptionCombos()
+                .byCategoryComboUid()
+                .`in`(anyList())
+                .blockingGetUids(),
+        ) doReturn listOf("catComboUid")
+
+        val workInfoList = MutableLiveData<List<WorkInfo>>(emptyList())
+        whenever(workManager.getWorkInfosForUniqueWorkLiveData(any())) doReturn workInfoList
+        val workInfoObserver: Observer<List<WorkInfo>> = mock()
+        val resultLiveData = presenter.initGranularSync()
+        resultLiveData.observeForever(workInfoObserver)
+
+        verify(workManager).beginUniqueWork(any())
+        verify(workInfoObserver).onChanged(anyList())
+    }
+
+    @Test
+    fun shouldPerformInitialSync() {
+        val presenter =
+            GranularSyncPresenter(
+                d2,
+                view,
+                repository,
+                trampolineSchedulerProvider,
+                testDispatcher,
+                SyncContext.Global(),
+                workManager,
+                smsSyncProvider,
+                mapper,
+            )
+
+        val workInfoList = MutableLiveData<List<WorkInfo>>(emptyList())
+        whenever(workManager.getWorkInfosForUniqueWorkLiveData(any())) doReturn workInfoList
+
+        val workInfoObserver: Observer<List<WorkInfo>> = mock()
+        val resultLiveData = presenter.initGranularSync()
+        resultLiveData.observeForever(workInfoObserver)
+
+        verify(workInfoObserver).onChanged(anyList())
+    }
+
+    @Test
+    fun shouldCheckAvailableConnection() =
+        runBlocking {
+            whenever(repository.checkServerAvailability()) doReturn "pong"
+
+            val presenter =
+                GranularSyncPresenter(
+                    d2,
+                    view,
+                    repository,
+                    trampolineSchedulerProvider,
+                    testDispatcher,
+                    SyncContext.Global(),
+                    workManager,
+                    smsSyncProvider,
+                    mapper,
+                )
+
+            presenter.checkServerAvailability()
+
+            assertTrue(presenter.serverAvailability.value!!)
+        }
+
+    @Test
+    fun shouldCheckUnavailableConnection() =
+        runBlocking {
+            whenever(repository.checkServerAvailability()) doThrow RuntimeException()
+
+            val presenter =
+                GranularSyncPresenter(
+                    d2,
+                    view,
+                    repository,
+                    trampolineSchedulerProvider,
+                    testDispatcher,
+                    SyncContext.Global(),
+                    workManager,
+                    smsSyncProvider,
+                    mapper,
+                )
+
+            presenter.checkServerAvailability()
+
+            assertFalse(presenter.serverAvailability.value!!)
+        }
 }

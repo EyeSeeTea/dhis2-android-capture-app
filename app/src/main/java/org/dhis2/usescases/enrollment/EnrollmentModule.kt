@@ -3,110 +3,231 @@ package org.dhis2.usescases.enrollment
 import android.content.Context
 import dagger.Module
 import dagger.Provides
-import org.dhis2.R
-import org.dhis2.data.dagger.PerActivity
-import org.dhis2.data.forms.RulesRepository
-import org.dhis2.data.forms.dataentry.DataEntryRepository
-import org.dhis2.data.forms.dataentry.EnrollmentRepository
-import org.dhis2.data.forms.dataentry.fields.FieldViewModelFactoryImpl
-import org.dhis2.data.schedulers.SchedulerProvider
+import io.reactivex.processors.FlowableProcessor
+import io.reactivex.processors.PublishProcessor
+import org.dhis2.commons.data.EntryMode
+import org.dhis2.commons.di.dagger.PerActivity
+import org.dhis2.commons.matomo.MatomoAnalyticsController
+import org.dhis2.commons.prefs.PreferenceProvider
+import org.dhis2.commons.resources.DhisPeriodUtils
+import org.dhis2.commons.resources.EventResourcesProvider
+import org.dhis2.commons.resources.MetadataIconProvider
+import org.dhis2.commons.resources.ResourceManager
+import org.dhis2.commons.schedulers.SchedulerProvider
+import org.dhis2.commons.viewmodel.DispatcherProvider
+import org.dhis2.data.dhislogic.DhisEnrollmentUtils
+import org.dhis2.data.forms.dataentry.SearchTEIRepository
+import org.dhis2.data.forms.dataentry.SearchTEIRepositoryImpl
+import org.dhis2.data.forms.dataentry.ValueStore
+import org.dhis2.data.forms.dataentry.ValueStoreImpl
+import org.dhis2.form.data.EnrollmentRepository
+import org.dhis2.form.data.metadata.EnrollmentConfiguration
+import org.dhis2.form.data.metadata.FileResourceConfiguration
+import org.dhis2.form.data.metadata.OptionSetConfiguration
+import org.dhis2.form.data.metadata.OrgUnitConfiguration
+import org.dhis2.form.model.EnrollmentMode
+import org.dhis2.form.model.RowAction
+import org.dhis2.form.ui.FieldViewModelFactory
+import org.dhis2.form.ui.FieldViewModelFactoryImpl
+import org.dhis2.form.ui.provider.AutoCompleteProviderImpl
+import org.dhis2.form.ui.provider.DisplayNameProviderImpl
+import org.dhis2.form.ui.provider.EnrollmentFormLabelsProvider
+import org.dhis2.form.ui.provider.HintProviderImpl
+import org.dhis2.form.ui.provider.KeyboardActionProviderImpl
+import org.dhis2.form.ui.provider.LegendValueProviderImpl
+import org.dhis2.form.ui.provider.UiEventTypesProviderImpl
+import org.dhis2.mobile.commons.customintents.CustomIntentRepository
+import org.dhis2.mobile.commons.customintents.CustomIntentRepositoryImpl
+import org.dhis2.mobile.commons.network.NetworkStatusProvider
+import org.dhis2.mobile.commons.reporting.CrashReportController
+import org.dhis2.usescases.teiDashboard.TeiAttributesProvider
+import org.dhis2.utils.analytics.AnalyticsHelper
 import org.hisp.dhis.android.core.D2
 import org.hisp.dhis.android.core.arch.repositories.`object`.ReadOnlyOneObjectRepositoryFinalImpl
 import org.hisp.dhis.android.core.enrollment.EnrollmentObjectRepository
+import org.hisp.dhis.android.core.event.EventCollectionRepository
 import org.hisp.dhis.android.core.program.Program
 import org.hisp.dhis.android.core.trackedentity.TrackedEntityInstanceObjectRepository
-import org.hisp.dhis.rules.RuleExpressionEvaluator
 
 @Module
 class EnrollmentModule(
-    val enrollmentView: EnrollmentView,
+    private val enrollmentView: EnrollmentView,
     val enrollmentUid: String,
-    val programUid: String
+    val programUid: String,
+    private val enrollmentMode: EnrollmentActivity.EnrollmentMode,
+    private val activityContext: Context,
 ) {
-
     @Provides
     @PerActivity
-    fun provideEnrollmentRepository(d2: D2): EnrollmentObjectRepository {
-        return d2.enrollmentModule().enrollments().uid(enrollmentUid)
-    }
+    fun provideEnrollmentRepository(d2: D2): EnrollmentObjectRepository = d2.enrollmentModule().enrollments().uid(enrollmentUid)
 
     @Provides
     @PerActivity
     fun provideTeiRepository(
         d2: D2,
-        enrollmentRepository: EnrollmentObjectRepository
-    ): TrackedEntityInstanceObjectRepository {
-        return d2.trackedEntityModule().trackedEntityInstances()
-            .uid(enrollmentRepository.blockingGet().trackedEntityInstance())
-    }
+        enrollmentRepository: EnrollmentObjectRepository,
+    ): TrackedEntityInstanceObjectRepository =
+        d2
+            .trackedEntityModule()
+            .trackedEntityInstances()
+            .uid(enrollmentRepository.blockingGet()?.trackedEntityInstance())
 
     @Provides
     @PerActivity
-    fun provideProgramRepository(d2: D2): ReadOnlyOneObjectRepositoryFinalImpl<Program> {
-        return d2.programModule().programs().withProgramTrackedEntityAttributes().uid(programUid)
-    }
+    fun provideProgramRepository(d2: D2): ReadOnlyOneObjectRepositoryFinalImpl<Program> = d2.programModule().programs().uid(programUid)
 
     @Provides
     @PerActivity
-    fun provideDataEntrytRepository(context: Context, d2: D2): DataEntryRepository {
-        val modelFactory = FieldViewModelFactoryImpl(
-            context.getString(R.string.enter_text),
-            context.getString(R.string.enter_long_text),
-            context.getString(R.string.enter_number),
-            context.getString(R.string.enter_integer),
-            context.getString(R.string.enter_positive_integer),
-            context.getString(R.string.enter_negative_integer),
-            context.getString(R.string.enter_positive_integer_or_zero),
-            context.getString(R.string.filter_options),
-            context.getString(R.string.choose_date)
+    fun provideEnrollmentConfiguration(
+        d2: D2,
+        dispatcherProvider: DispatcherProvider,
+    ) = EnrollmentConfiguration(d2, enrollmentUid, dispatcherProvider)
+
+    @Provides
+    @PerActivity
+    fun provideDataEntryRepository(
+        modelFactory: FieldViewModelFactory,
+        enrollmentFormLabelsProvider: EnrollmentFormLabelsProvider,
+        enrollmentConfiguration: EnrollmentConfiguration,
+        metadataIconProvider: MetadataIconProvider,
+        customIntentRepository: CustomIntentRepository,
+    ): EnrollmentRepository =
+        EnrollmentRepository(
+            fieldFactory = modelFactory,
+            conf = enrollmentConfiguration,
+            enrollmentMode = EnrollmentMode.valueOf(enrollmentMode.name),
+            enrollmentFormLabelsProvider = enrollmentFormLabelsProvider,
+            metadataIconProvider = metadataIconProvider,
+            customIntentRepository = customIntentRepository,
         )
-        return EnrollmentRepository(context, modelFactory, enrollmentUid, d2)
-    }
+
+    @Provides
+    @PerActivity
+    fun provideEnrollmentFormLabelsProvider(resourceManager: ResourceManager) = EnrollmentFormLabelsProvider(resourceManager)
+
+    @Provides
+    @PerActivity
+    fun provideEventRepository(d2: D2): EventCollectionRepository = d2.eventModule().events()
+
+    @Provides
+    @PerActivity
+    fun fieldFactory(
+        context: Context,
+        d2: D2,
+        resourceManager: ResourceManager,
+        periodUtils: DhisPeriodUtils,
+        preferenceProvider: PreferenceProvider,
+    ): FieldViewModelFactory =
+        FieldViewModelFactoryImpl(
+            HintProviderImpl(context),
+            DisplayNameProviderImpl(
+                OptionSetConfiguration(d2),
+                OrgUnitConfiguration(d2),
+                FileResourceConfiguration(d2),
+                periodUtils,
+            ),
+            UiEventTypesProviderImpl(),
+            KeyboardActionProviderImpl(),
+            LegendValueProviderImpl(d2, resourceManager),
+            AutoCompleteProviderImpl(preferenceProvider),
+        )
+
+    @Provides
+    @PerActivity
+    fun provideDateEditionWarningHandler(
+        enrollmentConfiguration: EnrollmentConfiguration,
+        eventResourcesProvider: EventResourcesProvider,
+    ) = DateEditionWarningHandler(
+        enrollmentConfiguration,
+        eventResourcesProvider,
+    )
+
+    @Provides
+    @PerActivity
+    fun provideCustomIntentProvider(d2: D2): CustomIntentRepository = CustomIntentRepositoryImpl(d2)
 
     @Provides
     @PerActivity
     fun providePresenter(
         d2: D2,
         enrollmentObjectRepository: EnrollmentObjectRepository,
-        dataEntryRepository: DataEntryRepository,
         teiRepository: TrackedEntityInstanceObjectRepository,
         programRepository: ReadOnlyOneObjectRepositoryFinalImpl<Program>,
         schedulerProvider: SchedulerProvider,
-        formRepository: EnrollmentFormRepository
-    ): EnrollmentPresenterImpl {
-        return EnrollmentPresenterImpl(
+        enrollmentFormRepository: EnrollmentFormRepository,
+        analyticsHelper: AnalyticsHelper,
+        matomoAnalyticsController: MatomoAnalyticsController,
+        eventCollectionRepository: EventCollectionRepository,
+        teiAttributesProvider: TeiAttributesProvider,
+        dateEditionWarningHandler: DateEditionWarningHandler,
+    ): EnrollmentPresenterImpl =
+        EnrollmentPresenterImpl(
             enrollmentView,
             d2,
             enrollmentObjectRepository,
-            dataEntryRepository,
             teiRepository,
             programRepository,
             schedulerProvider,
-            formRepository
+            enrollmentFormRepository,
+            analyticsHelper,
+            matomoAnalyticsController,
+            eventCollectionRepository,
+            teiAttributesProvider,
+            dateEditionWarningHandler,
         )
-    }
 
     @Provides
     @PerActivity
-    internal fun rulesRepository(d2: D2): RulesRepository {
-        return RulesRepository(d2)
-    }
+    fun provideOnRowActionProcessor(): FlowableProcessor<RowAction> = PublishProcessor.create()
+
+    @Provides
+    @PerActivity
+    fun valueStore(
+        d2: D2,
+        enrollmentRepository: EnrollmentObjectRepository,
+        crashReportController: CrashReportController,
+        searchTEIRepository: SearchTEIRepository,
+        resourceManager: ResourceManager,
+        networkStatusProvider: NetworkStatusProvider,
+        dispatcherProvider: DispatcherProvider,
+    ): ValueStore =
+        ValueStoreImpl(
+            d2,
+            enrollmentRepository.blockingGet()?.trackedEntityInstance()!!,
+            EntryMode.ATTR,
+            DhisEnrollmentUtils(d2),
+            crashReportController,
+            searchTEIRepository,
+            resourceManager,
+            networkStatusProvider,
+            dispatcherProvider,
+        )
+
+    @Provides
+    @PerActivity
+    internal fun searchRepository(
+        d2: D2,
+        crashController: CrashReportController,
+    ): SearchTEIRepository = SearchTEIRepositoryImpl(d2, DhisEnrollmentUtils(d2), crashController)
 
     @Provides
     @PerActivity
     fun formRepository(
         d2: D2,
-        rulesRepository: RulesRepository,
-        evaluator: RuleExpressionEvaluator,
         enrollmentRepository: EnrollmentObjectRepository,
-        programRepository: ReadOnlyOneObjectRepositoryFinalImpl<Program>
-    ): EnrollmentFormRepository {
-        return EnrollmentFormRepositoryImpl(
+        programRepository: ReadOnlyOneObjectRepositoryFinalImpl<Program>,
+        teiRepository: TrackedEntityInstanceObjectRepository,
+        enrollmentService: DhisEnrollmentUtils,
+    ): EnrollmentFormRepository =
+        EnrollmentFormRepositoryImpl(
             d2,
-            rulesRepository,
-            evaluator,
             enrollmentRepository,
-            programRepository
+            programRepository,
+            teiRepository,
+            enrollmentService,
         )
-    }
+
+    @Provides
+    @PerActivity
+    fun providesTeiAttributesProvider(d2: D2): TeiAttributesProvider = TeiAttributesProvider(d2)
 }

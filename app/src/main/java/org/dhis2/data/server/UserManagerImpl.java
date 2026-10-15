@@ -1,26 +1,48 @@
 package org.dhis2.data.server;
 
+import android.content.Intent;
+
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import org.hisp.dhis.android.core.D2;
 import org.hisp.dhis.android.core.user.User;
 import org.hisp.dhis.android.core.user.UserCredentials;
+import org.hisp.dhis.android.core.user.openid.IntentWithRequestCode;
+import org.hisp.dhis.android.core.user.openid.OpenIDConnectConfig;
 
+import io.reactivex.Completable;
 import io.reactivex.Observable;
 import io.reactivex.Single;
+import kotlin.Pair;
 
 public class UserManagerImpl implements UserManager {
     private final D2 d2;
+    private final ServerSettingsRepository repository;
 
-    public UserManagerImpl(@NonNull D2 d2) {
+    public UserManagerImpl(@NonNull D2 d2, ServerSettingsRepository repository) {
         this.d2 = d2;
+        this.repository = repository;
     }
 
     @NonNull
     @Override
     public Observable<User> logIn(@NonNull String username, @NonNull String password, @NonNull String serverUrl) {
-        return Observable.defer(() -> d2.userModule().logIn(username, password, serverUrl).toObservable());
+        return Observable.defer(() -> d2.userModule().logIn(username, password, serverUrl, null).toObservable());
     }
+
+    @NonNull
+    @Override
+    public Observable<IntentWithRequestCode> logIn(@NonNull OpenIDConnectConfig config) {
+        return Observable.defer(() -> d2.userModule().openIdHandler().logIn(config).toObservable());
+    }
+
+    @NonNull
+    @Override
+    public Observable<User> handleAuthData(@NonNull String serverUrl, @Nullable Intent data, int requestCode) {
+        return Observable.defer(() -> d2.userModule().openIdHandler().handleLogInResponse(serverUrl, data, requestCode).toObservable());
+    }
+
 
     @NonNull
     @Override
@@ -57,5 +79,25 @@ public class UserManagerImpl implements UserManager {
     @Override
     public D2 getD2() {
         return d2;
+    }
+
+    @Override
+    public Boolean hasMultipleAccounts() {
+        return d2.userModule().accountManager().getAccounts().size() > 1;
+    }
+
+    @NonNull
+    @Override
+    public Single<Pair<String, Integer>> getTheme() {
+        return repository.getTheme();
+    }
+
+    public Completable logout() {
+        return d2.userModule().logOut();
+    }
+
+    @Override
+    public boolean allowScreenShare() {
+        return repository.allowScreenShare();
     }
 }

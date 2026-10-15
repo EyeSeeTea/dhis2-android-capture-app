@@ -1,48 +1,43 @@
 package org.dhis2.utils.analytics
 
-import android.annotation.SuppressLint
-import android.os.Bundle
-import com.google.firebase.analytics.FirebaseAnalytics
+import org.dhis2.commons.matomo.MatomoAnalyticsController
+import org.dhis2.mobile.commons.reporting.AnalyticActions
+import org.dhis2.utils.analytics.matomo.DEFAULT_EXTERNAL_TRACKER_NAME
 import javax.inject.Inject
-import org.dhis2.data.prefs.PreferenceProvider
-import org.dhis2.utils.Constants
-import org.hisp.dhis.android.core.D2Manager
 
-class AnalyticsHelper @Inject constructor(
-    val analytics: FirebaseAnalytics,
-    private val preferencesProvider: PreferenceProvider
-) {
-
-    @SuppressLint("CheckResult")
-    fun setEvent(param: String, value: String, event: String) {
-        val params = HashMap<String, String>().apply {
-            put(param, value)
+class AnalyticsHelper
+    @Inject
+    constructor(
+        private val matomoAnalyticsController: MatomoAnalyticsController,
+    ) : AnalyticActions {
+        override fun setEvent(
+            param: String,
+            value: String,
+            event: String,
+        ) {
+            // TODO: Track in matomo
         }
 
-        setEvent(event, params)
-    }
+        override fun trackMatomoEvent(
+            category: String,
+            action: String,
+            label: String,
+        ) {
+            matomoAnalyticsController.trackEvent(category, action, label)
+        }
 
-    fun setEvent(event: String, params: Map<String, String>) {
-        val bundle = Bundle()
-        val d2 = D2Manager.getD2()
-
-        if (d2 != null && d2.userModule().blockingIsLogged()) {
-            if (preferencesProvider.contains(Constants.USER)) {
-                analytics.setUserProperty(
-                    USER_PROPERTY_NAME,
-                    d2.userModule().userCredentials().blockingGet().username()
-                )
-            }
-            analytics.setUserProperty(
-                USER_PROPERTY_SERVER,
-                d2.systemInfoModule().systemInfo().blockingGet().contextPath()
+        override fun updateMatomoSecondaryTracker(
+            matomoUrl: String,
+            matomoID: Int,
+        ) {
+            matomoAnalyticsController.updateDhisImplementationTracker(
+                matomoUrl,
+                matomoID,
+                DEFAULT_EXTERNAL_TRACKER_NAME,
             )
         }
-        params.entries.forEach { bundle.putString(it.key, it.value) }
-        logEvent(event, bundle)
-    }
 
-    private fun logEvent(event: String, bundle: Bundle) {
-        analytics.logEvent(event, bundle)
+        override fun clearMatomoSecondaryTracker() {
+            matomoAnalyticsController.clearDhisImplementation()
+        }
     }
-}

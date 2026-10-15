@@ -1,19 +1,19 @@
 package org.dhis2.usescases.teiDashboard.teiProgramList;
 
-import android.app.DatePickerDialog;
-import android.app.Dialog;
-import android.content.DialogInterface;
-import android.view.LayoutInflater;
+
 import android.widget.DatePicker;
 
-import androidx.appcompat.app.AlertDialog;
-
 import org.dhis2.R;
-import org.dhis2.databinding.WidgetDatepickerBinding;
-import org.dhis2.usescases.main.program.ProgramViewModel;
-import org.dhis2.utils.customviews.OrgUnitDialog;
+import org.dhis2.commons.dialogs.calendarpicker.CalendarPicker;
+import org.dhis2.commons.dialogs.calendarpicker.OnDatePickerListener;
+import org.dhis2.commons.orgunitselector.OUTreeFragment;
+import org.dhis2.mobile.commons.orgunit.OrgUnitSelectorScope;
+import org.dhis2.mobile.sync.domain.SyncStatusController;
+import org.dhis2.usescases.main.program.ProgramDownloadState;
+import org.dhis2.usescases.main.program.ProgramUiModel;
 import org.hisp.dhis.android.core.organisationunit.OrganisationUnit;
 import org.hisp.dhis.android.core.program.Program;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -24,12 +24,10 @@ import java.util.List;
 import io.reactivex.Observable;
 import io.reactivex.android.schedulers.AndroidSchedulers;
 import io.reactivex.disposables.CompositeDisposable;
+import io.reactivex.processors.PublishProcessor;
 import io.reactivex.schedulers.Schedulers;
+import kotlin.Unit;
 import timber.log.Timber;
-
-/**
- * QUADRAM. Created by Cristian on 06/03/2018.
- */
 
 public class TeiProgramListInteractor implements TeiProgramListContract.Interactor {
 
@@ -38,9 +36,15 @@ public class TeiProgramListInteractor implements TeiProgramListContract.Interact
     private CompositeDisposable compositeDisposable;
     private final TeiProgramListRepository teiProgramListRepository;
     private Date selectedEnrollmentDate;
+    private PublishProcessor<Unit> refreshData = PublishProcessor.create();
+    private SyncStatusController syncStatusController;
 
-    TeiProgramListInteractor(TeiProgramListRepository teiProgramListRepository) {
+    TeiProgramListInteractor(
+            TeiProgramListRepository teiProgramListRepository,
+            SyncStatusController syncStatusController
+    ) {
         this.teiProgramListRepository = teiProgramListRepository;
+        this.syncStatusController = syncStatusController;
     }
 
     @Override
@@ -54,171 +58,98 @@ public class TeiProgramListInteractor implements TeiProgramListContract.Interact
         getPrograms();
     }
 
-    private void showNativeCalendar(String programUid, String uid, OrgUnitDialog orgUnitDialog) {
-
-        Calendar c = Calendar.getInstance();
-        int year = c.get(Calendar.YEAR);
-        int month = c.get(Calendar.MONTH);
-        int day = c.get(Calendar.DAY_OF_MONTH);
-
-        DatePickerDialog dateDialog = new DatePickerDialog(view.getContext(), (
-                (datePicker, year1, month1, day1) -> {
-                    Calendar selectedCalendar = Calendar.getInstance();
-                    selectedCalendar.set(Calendar.YEAR, year1);
-                    selectedCalendar.set(Calendar.MONTH, month1);
-                    selectedCalendar.set(Calendar.DAY_OF_MONTH, day1);
-                    selectedCalendar.set(Calendar.HOUR_OF_DAY, 0);
-                    selectedCalendar.set(Calendar.MINUTE, 0);
-                    selectedCalendar.set(Calendar.SECOND, 0);
-                    selectedCalendar.set(Calendar.MILLISECOND, 0);
-                    selectedEnrollmentDate = selectedCalendar.getTime();
-
-                    compositeDisposable.add(getOrgUnits(programUid)
-                            .subscribeOn(Schedulers.io())
-                            .observeOn(AndroidSchedulers.mainThread())
-                            .subscribe(
-                                    allOrgUnits -> {
-                                        ArrayList<OrganisationUnit> orgUnits = new ArrayList<>();
-                                        for (OrganisationUnit orgUnit : allOrgUnits) {
-                                            boolean afterOpening = false;
-                                            boolean beforeClosing = false;
-                                            if (orgUnit.openingDate() == null || !selectedEnrollmentDate.before(orgUnit.openingDate()))
-                                                afterOpening = true;
-                                            if (orgUnit.closedDate() == null || !selectedEnrollmentDate.after(orgUnit.closedDate()))
-                                                beforeClosing = true;
-                                            if (afterOpening && beforeClosing)
-                                                orgUnits.add(orgUnit);
-                                        }
-                                        if (orgUnits.size() > 1) {
-                                            orgUnitDialog.setOrgUnits(orgUnits);
-                                            if (!orgUnitDialog.isAdded())
-                                                orgUnitDialog.show(view.getAbstracContext().getSupportFragmentManager(), "OrgUnitEnrollment");
-                                        } else
-                                            enrollInOrgUnit(orgUnits.get(0).uid(), programUid, uid, selectedEnrollmentDate);
-                                    },
-                                    Timber::d
-                            )
-                    );
-
-
-                }),
-                year,
-                month,
-                day);
-        Program selectedProgram = getProgramFromUid(programUid);
-        if (selectedProgram != null && !selectedProgram.selectEnrollmentDatesInFuture()) {
-            dateDialog.getDatePicker().setMaxDate(System.currentTimeMillis());
-        }
-        if (selectedProgram != null) {
-            dateDialog.setTitle(selectedProgram.enrollmentDateLabel());
-        }
-        dateDialog.setButton(DialogInterface.BUTTON_NEGATIVE, view.getContext().getString(R.string.date_dialog_clear), (dialog, which) -> {
-            dialog.dismiss();
-        });
-
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
-            dateDialog.setButton(DialogInterface.BUTTON_NEUTRAL, view.getContext().getResources().getString(R.string.change_calendar), (dialog, which) -> {
-                dateDialog.dismiss();
-                showCustomCalendar(programUid, uid, orgUnitDialog);
-            });
-        }
-
-        dateDialog.show();
-    }
-
-    private void showCustomCalendar(String programUid, String uid, OrgUnitDialog orgUnitDialog) {
-        LayoutInflater layoutInflater = LayoutInflater.from(view.getContext());
-//        View datePickerView = layoutInflater.inflate(R.layout.widget_datepicker, null);
-        WidgetDatepickerBinding binding = WidgetDatepickerBinding.inflate(layoutInflater);
-        final DatePicker datePicker = binding.widgetDatepicker;
-
-        Calendar c = Calendar.getInstance();
-        datePicker.updateDate(
-                c.get(Calendar.YEAR),
-                c.get(Calendar.MONTH),
-                c.get(Calendar.DAY_OF_MONTH));
-
-        AlertDialog.Builder alertDialog = new AlertDialog.Builder(view.getContext(), R.style.DatePickerTheme);
+    private void showCustomCalendar(String programUid, String uid, OUTreeFragment orgUnitDialog) {
+        CalendarPicker dialog = new CalendarPicker(view.getContext());
 
         Program selectedProgram = getProgramFromUid(programUid);
         if (selectedProgram != null && !selectedProgram.selectEnrollmentDatesInFuture()) {
-            datePicker.setMaxDate(System.currentTimeMillis());
+            dialog.setMaxDate(new Date(System.currentTimeMillis()));
         }
 
         if (selectedProgram != null) {
-            alertDialog.setTitle(selectedProgram.enrollmentDateLabel());
+            dialog.setTitle(selectedProgram.enrollmentDateLabel());
         }
 
-        alertDialog.setView(binding.getRoot());
-        Dialog dialog = alertDialog.create();
+        dialog.setListener(new OnDatePickerListener() {
+            @Override
+            public void onNegativeClick() {
+                dialog.dismiss();
+            }
 
-        binding.changeCalendarButton.setOnClickListener(changeButton -> {
-            showNativeCalendar(programUid, uid, orgUnitDialog);
-            dialog.dismiss();
-        });
+            @Override
+            public void onPositiveClick(@NotNull DatePicker datePicker) {
+                Calendar selectedCalendar = Calendar.getInstance();
+                selectedCalendar.set(Calendar.YEAR, datePicker.getYear());
+                selectedCalendar.set(Calendar.MONTH, datePicker.getMonth());
+                selectedCalendar.set(Calendar.DAY_OF_MONTH, datePicker.getDayOfMonth());
+                selectedCalendar.set(Calendar.HOUR_OF_DAY, 0);
+                selectedCalendar.set(Calendar.MINUTE, 0);
+                selectedCalendar.set(Calendar.SECOND, 0);
+                selectedCalendar.set(Calendar.MILLISECOND, 0);
+                selectedEnrollmentDate = selectedCalendar.getTime();
 
-        binding.clearButton.setOnClickListener(clearButton -> dialog.dismiss());
-        binding.acceptButton.setOnClickListener(acceptButton -> {
-            Calendar selectedCalendar = Calendar.getInstance();
-            selectedCalendar.set(Calendar.YEAR, datePicker.getYear());
-            selectedCalendar.set(Calendar.MONTH, datePicker.getMonth());
-            selectedCalendar.set(Calendar.DAY_OF_MONTH, datePicker.getDayOfMonth());
-            selectedCalendar.set(Calendar.HOUR_OF_DAY, 0);
-            selectedCalendar.set(Calendar.MINUTE, 0);
-            selectedCalendar.set(Calendar.SECOND, 0);
-            selectedCalendar.set(Calendar.MILLISECOND, 0);
-            selectedEnrollmentDate = selectedCalendar.getTime();
-
-            compositeDisposable.add(getOrgUnits(programUid)
-                    .subscribeOn(Schedulers.io())
-                    .observeOn(AndroidSchedulers.mainThread())
-                    .subscribe(
-                            allOrgUnits -> {
-                                ArrayList<OrganisationUnit> orgUnits = new ArrayList<>();
-                                for (OrganisationUnit orgUnit : allOrgUnits) {
-                                    boolean afterOpening = false;
-                                    boolean beforeClosing = false;
-                                    if (orgUnit.openingDate() == null || !selectedEnrollmentDate.before(orgUnit.openingDate()))
-                                        afterOpening = true;
-                                    if (orgUnit.closedDate() == null || !selectedEnrollmentDate.after(orgUnit.closedDate()))
-                                        beforeClosing = true;
-                                    if (afterOpening && beforeClosing)
-                                        orgUnits.add(orgUnit);
-                                }
-                                if (orgUnits.size() > 1) {
-                                    orgUnitDialog.setOrgUnits(orgUnits);
-                                    if (!orgUnitDialog.isAdded())
-                                        orgUnitDialog.show(view.getAbstracContext().getSupportFragmentManager(), "OrgUnitEnrollment");
-                                } else if (!orgUnits.isEmpty())
-                                    enrollInOrgUnit(orgUnits.get(0).uid(), programUid, uid, selectedEnrollmentDate);
-                                else
-                                    view.displayMessage(view.getContext().getString(R.string.no_org_units));
-                            },
-                            Timber::d
-                    ));
+                compositeDisposable.add(getOrgUnits(programUid)
+                        .subscribeOn(Schedulers.io())
+                        .observeOn(AndroidSchedulers.mainThread())
+                        .subscribe(allOrgUnits -> {
+                                    List<OrganisationUnit> orgUnits = filterOrgUnits(allOrgUnits);
+                                    handleCalendarResult(orgUnitDialog, orgUnits, programUid, uid);
+                                },
+                                Timber::d
+                        ));
+            }
         });
 
         dialog.show();
     }
 
+    private List<OrganisationUnit> filterOrgUnits(List<OrganisationUnit> allOrgUnits) {
+        ArrayList<OrganisationUnit> orgUnits = new ArrayList<>();
+        for (OrganisationUnit orgUnit : allOrgUnits) {
+            boolean afterOpening = false;
+            boolean beforeClosing = false;
+            if (orgUnit.openingDate() == null || !selectedEnrollmentDate.before(orgUnit.openingDate()))
+                afterOpening = true;
+            if (orgUnit.closedDate() == null || !selectedEnrollmentDate.after(orgUnit.closedDate()))
+                beforeClosing = true;
+            if (afterOpening && beforeClosing)
+                orgUnits.add(orgUnit);
+        }
+        return orgUnits;
+    }
+
+    private void handleCalendarResult(
+            OUTreeFragment orgUnitDialog,
+            List<OrganisationUnit> orgUnits,
+            String programUid,
+            String uid) {
+        if (orgUnits.size() > 1) {
+            orgUnitDialog.show(view.getAbstracContext().getSupportFragmentManager(), "OrgUnitEnrollment");
+        } else if (!orgUnits.isEmpty()) {
+            enrollInOrgUnit(orgUnits.get(0).uid(), programUid, uid, selectedEnrollmentDate);
+        } else {
+            view.displayMessage(view.getContext().getString(R.string.no_org_units));
+        }
+    }
+
     @Override
     public void enroll(String programUid, String uid) {
         selectedEnrollmentDate = Calendar.getInstance().getTime();
-
-        OrgUnitDialog orgUnitDialog = OrgUnitDialog.getInstace().setMultiSelection(false);
-        orgUnitDialog.setProgram(programUid);
-        orgUnitDialog.setTitle("Enrollment Org Unit")
-                .setPossitiveListener(v -> {
-                    if (orgUnitDialog.getSelectedOrgUnit() != null && !orgUnitDialog.getSelectedOrgUnit().isEmpty())
-                        enrollInOrgUnit(orgUnitDialog.getSelectedOrgUnit(), programUid, uid, selectedEnrollmentDate);
-                    orgUnitDialog.dismiss();
+        OUTreeFragment orgUnitDialog = new OUTreeFragment.Builder()
+                .singleSelection()
+                .onSelection(selectedOrgUnits -> {
+                    if (!selectedOrgUnits.isEmpty())
+                        enrollInOrgUnit(selectedOrgUnits.get(0).uid(), programUid, uid, selectedEnrollmentDate);
+                    return Unit.INSTANCE;
                 })
-                .setNegativeListener(v -> orgUnitDialog.dismiss());
+                .orgUnitScope(new OrgUnitSelectorScope.ProgramCaptureScope(programUid))
+                .build();
 
         showCustomCalendar(programUid, uid, orgUnitDialog);
     }
 
-    private Program getProgramFromUid(String programUid) {
+    @Override
+    public Program getProgramFromUid(String programUid) {
         return teiProgramListRepository.getProgram(programUid);
     }
 
@@ -227,9 +158,7 @@ public class TeiProgramListInteractor implements TeiProgramListContract.Interact
                 teiProgramListRepository.saveToEnroll(orgUnitUid, programUid, teiUid, enrollmentDate)
                         .subscribeOn(Schedulers.io())
                         .observeOn(AndroidSchedulers.mainThread())
-                        .subscribe(enrollmentUid -> {
-                                    view.goToEnrollmentScreen(enrollmentUid, programUid);
-                                },
+                        .subscribe(enrollmentUid -> view.goToEnrollmentScreen(enrollmentUid, programUid),
                                 Timber::d)
         );
     }
@@ -243,7 +172,7 @@ public class TeiProgramListInteractor implements TeiProgramListContract.Interact
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(enrollments -> {
-                            Collections.sort(enrollments, (enrollment1, enrollment2) -> enrollment1.programName().compareToIgnoreCase(enrollment2.programName()));
+                            Collections.sort(enrollments, (enrollment1, enrollment2) -> enrollment1.getProgramName().compareToIgnoreCase(enrollment2.getProgramName()));
                             view.setActiveEnrollments(enrollments);
                         },
                         Timber::d)
@@ -255,7 +184,7 @@ public class TeiProgramListInteractor implements TeiProgramListContract.Interact
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(enrollments -> {
-                            Collections.sort(enrollments, (enrollment1, enrollment2) -> enrollment1.programName().compareToIgnoreCase(enrollment2.programName()));
+                            Collections.sort(enrollments, (enrollment1, enrollment2) -> enrollment1.getProgramName().compareToIgnoreCase(enrollment2.getProgramName()));
                             view.setOtherEnrollments(enrollments);
                         },
                         Timber::d)
@@ -263,16 +192,48 @@ public class TeiProgramListInteractor implements TeiProgramListContract.Interact
     }
 
     private void getPrograms() {
-        compositeDisposable.add(teiProgramListRepository.allPrograms(trackedEntityId)
-                .subscribeOn(Schedulers.io())
-                .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(
-                        this::getAlreadyEnrolledPrograms,
-                        Timber::d)
+        compositeDisposable.add(
+                refreshData.startWith(Unit.INSTANCE)
+                        .flatMap(unit -> teiProgramListRepository.allPrograms(trackedEntityId))
+                        .map(programViewModels -> {
+                            List<ProgramUiModel> programModels = new ArrayList<>();
+                            for (ProgramUiModel programModel : programViewModels) {
+                                programModels.add(
+                                        teiProgramListRepository.updateProgramViewModel(
+                                                programModel,
+                                                getSyncState(programModel)
+                                        )
+                                );
+                            }
+                            return programModels;
+                        })
+                        .subscribeOn(Schedulers.io())
+                        .observeOn(AndroidSchedulers.mainThread())
+                        .subscribe(
+                                this::getAlreadyEnrolledPrograms,
+                                Timber::d)
         );
     }
 
-    private void getAlreadyEnrolledPrograms(List<ProgramViewModel> programs) {
+    private ProgramDownloadState getSyncState(ProgramUiModel programUiModel) {
+        ProgramDownloadState programDownloadState;
+        if (syncStatusController.observeDownloadProcess().getValue().isProgramDownloading(
+                programUiModel.getUid()
+        )) {
+            programDownloadState = ProgramDownloadState.DOWNLOADING;
+        } else if (syncStatusController.observeDownloadProcess().getValue().isProgramDownloaded(
+                programUiModel.getUid()
+        )) {
+            programDownloadState = ProgramDownloadState.DOWNLOADED;
+        } else if (programUiModel.getDownloadState() == ProgramDownloadState.ERROR) {
+            programDownloadState = ProgramDownloadState.ERROR;
+        } else {
+            programDownloadState = ProgramDownloadState.NONE;
+        }
+        return programDownloadState;
+    }
+
+    private void getAlreadyEnrolledPrograms(List<ProgramUiModel> programs) {
         compositeDisposable.add(teiProgramListRepository.alreadyEnrolledPrograms(trackedEntityId)
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
@@ -282,22 +243,22 @@ public class TeiProgramListInteractor implements TeiProgramListContract.Interact
         );
     }
 
-    private void deleteRepeatedPrograms(List<ProgramViewModel> allPrograms, List<Program> alreadyEnrolledPrograms) {
-        ArrayList<ProgramViewModel> programListToPrint = new ArrayList<>();
-        for (ProgramViewModel programViewModel : allPrograms) {
+    private void deleteRepeatedPrograms(List<ProgramUiModel> allPrograms, List<Program> alreadyEnrolledPrograms) {
+        ArrayList<ProgramUiModel> programListToPrint = new ArrayList<>();
+        for (ProgramUiModel programUiModel : allPrograms) {
             boolean isAlreadyEnrolled = false;
             boolean onlyEnrollOnce = false;
             for (Program program : alreadyEnrolledPrograms) {
-                if (programViewModel.id().equals(program.uid())) {
+                if (programUiModel.getUid().equals(program.uid())) {
                     isAlreadyEnrolled = true;
                     onlyEnrollOnce = program.onlyEnrollOnce();
                 }
             }
             if (!isAlreadyEnrolled || !onlyEnrollOnce) {
-                programListToPrint.add(programViewModel);
+                programListToPrint.add(programUiModel);
             }
         }
-        Collections.sort(programListToPrint, (program1, program2) -> program1.title().compareToIgnoreCase(program2.title()));
+        Collections.sort(programListToPrint, (program1, program2) -> program1.getTitle().compareToIgnoreCase(program2.getTitle()));
         view.setPrograms(programListToPrint);
     }
 
@@ -309,5 +270,10 @@ public class TeiProgramListInteractor implements TeiProgramListContract.Interact
     @Override
     public void onDettach() {
         compositeDisposable.clear();
+    }
+
+    @Override
+    public void refreshData() {
+        refreshData.onNext(Unit.INSTANCE);
     }
 }

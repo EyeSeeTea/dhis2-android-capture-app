@@ -1,244 +1,172 @@
 package org.dhis2.usescases.searchTrackEntity;
 
-import android.app.DatePickerDialog;
-import android.app.Dialog;
-import android.content.DialogInterface;
+import static android.app.Activity.RESULT_OK;
+import static org.dhis2.commons.matomo.Actions.MAP_VISUALIZATION;
+import static org.dhis2.commons.matomo.Actions.OPEN_ANALYTICS;
+import static org.dhis2.commons.matomo.Actions.SYNC_TEI;
+import static org.dhis2.commons.matomo.Categories.SEARCH;
+import static org.dhis2.commons.matomo.Categories.TRACKER_LIST;
+import static org.dhis2.commons.matomo.Labels.CLICK;
+import static org.dhis2.usescases.teiDashboard.dashboardfragments.relationships.RelationshipFragment.TEI_A_UID;
+import static org.dhis2.utils.analytics.AnalyticsConstants.ADD_RELATIONSHIP;
+import static org.dhis2.utils.analytics.AnalyticsConstants.CREATE_ENROLL;
+import static org.dhis2.utils.analytics.AnalyticsConstants.DELETE_RELATIONSHIP;
+
 import android.content.Intent;
 import android.graphics.drawable.Drawable;
-import android.os.Bundle;
-import android.view.LayoutInflater;
-import android.view.View;
-import android.widget.DatePicker;
 
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AlertDialog;
+import androidx.annotation.Nullable;
+import androidx.annotation.RestrictTo;
 import androidx.appcompat.content.res.AppCompatResources;
-import androidx.paging.PagedList;
 
 import org.dhis2.R;
-import org.dhis2.data.schedulers.SchedulerProvider;
-import org.dhis2.data.tuples.Trio;
-import org.dhis2.databinding.WidgetDatepickerBinding;
-import org.dhis2.usescases.enrollment.EnrollmentActivity;
-import org.dhis2.usescases.searchTrackEntity.adapters.SearchTeiModel;
-import org.dhis2.usescases.teiDashboard.TeiDashboardMobileActivity;
-import org.dhis2.utils.ColorUtils;
-import org.dhis2.utils.Constants;
-import org.dhis2.utils.NetworkUtils;
-import org.dhis2.utils.ObjectStyleUtils;
-import org.dhis2.utils.customviews.OrgUnitDialog;
-import org.dhis2.utils.filters.FilterManager;
-import org.dhis2.utils.granularsync.SyncStatusDialog;
-import org.dhis2.utils.maps.GeometryUtils;
+import org.dhis2.commons.filters.DisableHomeFiltersFromSettingsApp;
+import org.dhis2.commons.filters.FilterItem;
+import org.dhis2.commons.filters.FilterManager;
+import org.dhis2.commons.filters.data.FilterRepository;
+import org.dhis2.commons.matomo.MatomoAnalyticsController;
+import org.dhis2.commons.orgunitselector.OUTreeFragment;
+import org.dhis2.commons.prefs.Preference;
+import org.dhis2.commons.prefs.PreferenceProvider;
+import org.dhis2.commons.resources.ColorUtils;
+import org.dhis2.commons.resources.ObjectStyleUtils;
+import org.dhis2.commons.resources.ResourceManager;
+import org.dhis2.commons.schedulers.SchedulerProvider;
+import org.dhis2.commons.schedulers.SingleEventEnforcer;
+import org.dhis2.commons.schedulers.SingleEventEnforcerImpl;
+import org.dhis2.maps.model.StageStyle;
+import org.dhis2.mobile.commons.orgunit.OrgUnitSelectorScope;
+import org.dhis2.mobile.sync.domain.SyncStatusController;
+import org.dhis2.utils.analytics.AnalyticsHelper;
 import org.hisp.dhis.android.core.D2;
 import org.hisp.dhis.android.core.common.FeatureType;
-import org.hisp.dhis.android.core.common.Unit;
 import org.hisp.dhis.android.core.maintenance.D2Error;
 import org.hisp.dhis.android.core.organisationunit.OrganisationUnit;
 import org.hisp.dhis.android.core.program.Program;
+import org.hisp.dhis.android.core.program.ProgramStage;
 import org.hisp.dhis.android.core.trackedentity.TrackedEntityType;
 
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.Collections;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-
-import javax.annotation.Nullable;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 import io.reactivex.Observable;
 import io.reactivex.disposables.CompositeDisposable;
-import io.reactivex.processors.FlowableProcessor;
-import io.reactivex.processors.PublishProcessor;
+import io.reactivex.subjects.BehaviorSubject;
+import kotlin.Unit;
 import timber.log.Timber;
-
-import static android.app.Activity.RESULT_OK;
-import static android.text.TextUtils.isEmpty;
-import static org.dhis2.utils.analytics.AnalyticsConstants.ADD_RELATIONSHIP;
-import static org.dhis2.utils.analytics.AnalyticsConstants.CLICK;
-import static org.dhis2.utils.analytics.AnalyticsConstants.CREATE_ENROLL;
-import static org.dhis2.utils.analytics.AnalyticsConstants.SEARCH_TEI;
-
-/**
- * QUADRAM. Created by ppajuelo on 02/11/2017.
- */
 
 public class SearchTEPresenter implements SearchTEContractsModule.Presenter {
 
-    private static final int MAX_NO_SELECTED_PROGRAM_RESULTS = 5;
+    private static final Program ALL_TE_TYPES = null;
     private final SearchRepository searchRepository;
     private final D2 d2;
     private final SchedulerProvider schedulerProvider;
-    private SearchTEContractsModule.View view;
-
+    private final SearchTEContractsModule.View view;
+    private final AnalyticsHelper analyticsHelper;
+    private final BehaviorSubject<String> currentProgram;
+    private final PreferenceProvider preferences;
+    private final FilterRepository filterRepository;
+    private final ResourceManager resourceManager;
     private Program selectedProgram;
 
-    private CompositeDisposable compositeDisposable;
-    private TrackedEntityType trackedEntity;
-    private HashMap<String, String> queryData;
+    private final CompositeDisposable compositeDisposable;
+    private final TrackedEntityType trackedEntity;
 
-    private Date selectedEnrollmentDate;
+    SingleEventEnforcer singleEventEnforcer = new SingleEventEnforcerImpl();
 
-    private FlowableProcessor<HashMap<String, String>> queryProcessor;
-    private String trackedEntityType;
-    private String initialProgram;
-    private FlowableProcessor<Unit> mapProcessor;
-    private FlowableProcessor<Unit> enrollmentMapProcessor;
-    private Dialog dialogDisplayed;
+    private final String trackedEntityType;
 
-    public SearchTEPresenter(D2 d2, SearchRepository searchRepository, SchedulerProvider schedulerProvider) {
+    private final DisableHomeFiltersFromSettingsApp disableHomeFilters;
+    private final MatomoAnalyticsController matomoAnalyticsController;
+    private final SyncStatusController syncStatusController;
+    private final ColorUtils colorUtils;
+
+    public SearchTEPresenter(SearchTEContractsModule.View view,
+                             D2 d2,
+                             SearchRepository searchRepository,
+                             SchedulerProvider schedulerProvider,
+                             AnalyticsHelper analyticsHelper,
+                             @Nullable String initialProgram,
+                             @NonNull String teTypeUid,
+                             PreferenceProvider preferenceProvider,
+                             FilterRepository filterRepository,
+                             DisableHomeFiltersFromSettingsApp disableHomeFilters,
+                             MatomoAnalyticsController matomoAnalyticsController,
+                             SyncStatusController syncStatusController,
+                             ResourceManager resourceManager,
+                             ColorUtils colorUtils) {
+        this.view = view;
+        this.preferences = preferenceProvider;
         this.searchRepository = searchRepository;
         this.d2 = d2;
         this.schedulerProvider = schedulerProvider;
-        queryData = new HashMap<>();
-        queryProcessor = PublishProcessor.create();
-        mapProcessor = PublishProcessor.create();
-        enrollmentMapProcessor = PublishProcessor.create();
+        this.analyticsHelper = analyticsHelper;
+        this.filterRepository = filterRepository;
+        this.disableHomeFilters = disableHomeFilters;
+        this.matomoAnalyticsController = matomoAnalyticsController;
+        this.syncStatusController = syncStatusController;
+        this.resourceManager = resourceManager;
+        compositeDisposable = new CompositeDisposable();
+        selectedProgram = initialProgram != null ? d2.programModule().programs().uid(initialProgram).blockingGet() : null;
+        currentProgram = BehaviorSubject.createDefault(initialProgram != null ? initialProgram : "");
+        this.trackedEntityType = teTypeUid;
+        this.trackedEntity = searchRepository.getTrackedEntityType(trackedEntityType).blockingFirst();
+        this.colorUtils = colorUtils;
     }
 
     //-----------------------------------
     //region LIFECYCLE
 
     @Override
-    public void init(SearchTEContractsModule.View view, String trackedEntityType, String initialProgram) {
-        this.view = view;
-        compositeDisposable = new CompositeDisposable();
-        this.trackedEntityType = trackedEntityType;
-        this.initialProgram = initialProgram;
+    public void init() {
+        compositeDisposable.add(currentProgram
+                .switchMap(programUid ->
+                        FilterManager.getInstance().asFlowable()
+                                .startWith(FilterManager.getInstance())
+                                .map(filterManager -> {
+                                    if (programUid.isEmpty()) {
+                                        return filterRepository.globalTrackedEntityFilters();
+                                    } else {
+                                        return filterRepository.programFilters(programUid);
+                                    }
+                                }).toObservable())
+                .subscribeOn(schedulerProvider.io())
+                .observeOn(schedulerProvider.ui())
+                .subscribe(
+                        filters -> {
+                            if (!filters.isEmpty()) {
+                                view.setInitialFilters(filters);
+                            } else {
+                                view.hideFilter();
+                            }
+                        }
+                        , Timber::e
+                )
+        );
 
         compositeDisposable.add(
-                searchRepository.getTrackedEntityType(trackedEntityType)
+                searchRepository.programsWithRegistration(trackedEntityType)
+                        .map(this::applySyncStatus)
                         .subscribeOn(schedulerProvider.io())
-                        .observeOn(schedulerProvider.io())
-                        .flatMap(trackedEntity ->
-                        {
-                            this.trackedEntity = trackedEntity;
-                            return searchRepository.programsWithRegistration(trackedEntityType);
-                        })
-                        .subscribeOn(schedulerProvider.ui())
                         .observeOn(schedulerProvider.ui())
                         .subscribe(programs -> {
-
-                                    List<Program> programsWithTEType = new ArrayList<>();
-                                    for (Program program : programs) {
-                                        if (program.trackedEntityType().equals(trackedEntityType))
-                                            programsWithTEType.add(program);
-                                        if (program.uid().equals(initialProgram))
-                                            this.selectedProgram = program;
-                                    }
-                                    Collections.sort(programs, (program1, program2) -> program1.displayName().compareToIgnoreCase(program2.displayName()));
-                                    if (selectedProgram == null && programsWithTEType.size() == 1) {
-                                        setProgram(programsWithTEType.get(0));
-                                        view.setPrograms(programsWithTEType);
-                                    } else if (selectedProgram != null) {
+                                    Collections.sort(programs, (program1, program2) -> program1.getDisplayName().compareToIgnoreCase(program2.getDisplayName()));
+                                    if (selectedProgram != null) {
                                         setProgram(selectedProgram);
-                                        view.setPrograms(programs);
                                     } else {
-                                        setProgram(null);
-                                        view.setPrograms(programs);
+                                        setProgram(ALL_TE_TYPES);
                                     }
-                                    startFilterManager();
-
+                                    view.setPrograms(programs);
                                 }, Timber::d
                         ));
 
         compositeDisposable.add(
-                searchRepository.getTrackedEntityType(trackedEntityType)
-                        .map(teiType -> teiType.featureType() != null ? teiType.featureType() : FeatureType.NONE)
-                        .subscribeOn(schedulerProvider.io())
-                        .observeOn(schedulerProvider.ui())
-                        .subscribe(
-                                view.featureType(),
-                                Timber::d
-                        )
-        );
-
-        compositeDisposable.add(
-                mapProcessor
-                        .flatMap(unit ->
-                                queryProcessor.startWith(queryData)
-                                        .flatMap(query ->
-                                                searchRepository.searchTeiForMap(
-                                                        selectedProgram, trackedEntityType,
-                                                        FilterManager.getInstance().getOrgUnitUidsFilters(),
-                                                        FilterManager.getInstance().getStateFilters(),
-                                                        query, NetworkUtils.isOnline(view.getContext())))
-                                        .map(GeometryUtils.INSTANCE::getSourceFromTeis)
-                        )
-                        .subscribeOn(schedulerProvider.io())
-                        .observeOn(schedulerProvider.ui())
-                        .subscribe(
-                                view.setMap(),
-                                Timber::e,
-                                () -> Timber.d("COMPLETED")
-                        ));
-
-    }
-
-    @Override
-    public void initSearch(SearchTEContractsModule.View view) {
-
-        compositeDisposable.add(view.rowActionss()
-                .subscribeOn(schedulerProvider.ui())
-                .observeOn(schedulerProvider.ui())
-                .subscribe(data -> {
-                            Map<String, String> queryDataBU = new HashMap<>(queryData);
-                            view.setFabIcon(true);
-                            if (!isEmpty(data.value())) {
-                                queryData.put(data.id(), data.value());
-                                if (data.requiresExactMatch())
-                                    if (data.value().equals("null_os_null"))
-                                        queryData.remove(data.id());
-                            } else {
-                                queryData.remove(data.id());
-                            }
-
-                            if (!queryData.equals(queryDataBU)) { //Only when queryData has changed
-                                if (!isEmpty(data.value()))
-                                    queryData.put(data.id(), data.value());
-                                else
-                                    queryData.remove(data.id());
-                            }
-                        },
-                        Timber::d)
-        );
-
-        compositeDisposable.add(
-                queryProcessor
-                        .doOnNext(queryData -> {
-                            if (view.isMapVisible())
-                                mapProcessor.onNext(new Unit());
-                        })
-                        .map(map -> {
-                            HashMap<String, String> data = new HashMap<>(map);
-                            return searchRepository.searchTrackedEntities(
-                                    selectedProgram, trackedEntityType,
-                                    FilterManager.getInstance().getOrgUnitUidsFilters(),
-                                    FilterManager.getInstance().getStateFilters(),
-                                    data, NetworkUtils.isOnline(view.getContext()));
-                        })
-                        .doOnError(this::handleError)
-                        .subscribeOn(schedulerProvider.io())
-                        .observeOn(schedulerProvider.ui())
-                        .subscribe(view::setLiveData, Timber::d)
-        );
-
-        compositeDisposable.add(
-                queryProcessor
-                        .startWith(queryData)
-                        .subscribeOn(schedulerProvider.ui())
-                        .observeOn(schedulerProvider.ui())
-                        .subscribe(data -> view.clearData(), Timber::d)
-        );
-
-        compositeDisposable.add(
                 FilterManager.getInstance().ouTreeFlowable()
-                        .doOnNext(queryData -> {
-                            if (view.isMapVisible())
-                                mapProcessor.onNext(new Unit());
-                        })
                         .subscribeOn(schedulerProvider.io())
                         .observeOn(schedulerProvider.ui())
                         .subscribe(
@@ -249,23 +177,15 @@ public class SearchTEPresenter implements SearchTEContractsModule.Presenter {
 
         compositeDisposable.add(
                 FilterManager.getInstance().getPeriodRequest()
-                        .doOnNext(queryData -> {
-                            if (view.isMapVisible())
-                                mapProcessor.onNext(new Unit());
-                        })
                         .subscribeOn(schedulerProvider.io())
                         .observeOn(schedulerProvider.ui())
                         .subscribe(
-                                periodRequest -> view.showPeriodRequest(periodRequest),
+                                view::showPeriodRequest,
                                 Timber::e
                         ));
 
         compositeDisposable.add(
-                FilterManager.getInstance().asFlowable()
-                        .doOnNext(queryData -> {
-                            if (view.isMapVisible())
-                                mapProcessor.onNext(new Unit());
-                        })
+                FilterManager.getInstance().asFlowable().onBackpressureLatest()
                         .subscribeOn(schedulerProvider.io())
                         .observeOn(schedulerProvider.ui())
                         .subscribe(
@@ -273,7 +193,6 @@ public class SearchTEPresenter implements SearchTEContractsModule.Presenter {
                                 Timber::e
                         )
         );
-
     }
 
     @Override
@@ -284,116 +203,15 @@ public class SearchTEPresenter implements SearchTEContractsModule.Presenter {
 
     //------------------------------------------
     //region DATA
-    @Override
-    public Trio<PagedList<SearchTeiModel>, String, Boolean> getMessage(PagedList<SearchTeiModel> list) {
-
-        int size = list.size();
-
-        String messageId = "";
-        boolean canRegister = false;
-
-        if (selectedProgram != null && !selectedProgram.displayFrontPageList()) {
-            if (selectedProgram != null && selectedProgram.minAttributesRequiredToSearch() == 0 && queryData.size() == 0) {
-                messageId = view.getContext().getString(R.string.search_attr);
-            }
-            if (selectedProgram != null && selectedProgram.minAttributesRequiredToSearch() > queryData.size()) {
-                messageId = String.format(view.getContext().getString(R.string.search_min_num_attr), selectedProgram.minAttributesRequiredToSearch());
-            } else if (selectedProgram.maxTeiCountToReturn() != 0 && size > selectedProgram.maxTeiCountToReturn()) {
-                messageId = String.format(view.getContext().getString(R.string.search_max_tei_reached), selectedProgram.maxTeiCountToReturn());
-            } else if (size == 0 && !queryData.isEmpty()) {
-                messageId = String.format(view.getContext().getString(R.string.search_criteria_not_met), getTrackedEntityName().displayName());
-                canRegister = true;
-            } else if (size == 0) {
-                messageId = view.getContext().getString(R.string.search_init);
-            }
-        } else if (selectedProgram == null) {
-            if (size == 0 && queryData.isEmpty() && view.fromRelationshipTEI() == null)
-                messageId = view.getContext().getString(R.string.search_init);
-            else if (size == 0) {
-                messageId = String.format(view.getContext().getString(R.string.search_criteria_not_met), getTrackedEntityName().displayName());
-                canRegister = true;
-            } else if (size > MAX_NO_SELECTED_PROGRAM_RESULTS && view.fromRelationshipTEI() == null)
-                messageId = String.format(view.getContext().getString(R.string.search_max_tei_reached), MAX_NO_SELECTED_PROGRAM_RESULTS);
-        } else {
-            if (size == 0 && !queryData.isEmpty()) {
-                int realQuerySize = queryData.containsKey(Constants.ENROLLMENT_DATE_UID) ? queryData.size() - 1 : queryData.size();
-                if (selectedProgram.minAttributesRequiredToSearch() > realQuerySize)
-                    messageId = String.format(view.getContext().getString(R.string.search_min_num_attr), selectedProgram.minAttributesRequiredToSearch());
-                else
-                    messageId = String.format(view.getContext().getString(R.string.search_criteria_not_met), getTrackedEntityName().displayName());
-                canRegister = true;
-            } else if (size == 0)
-                messageId = view.getContext().getString(R.string.search_init);
-        }
-
-        if (messageId.isEmpty())
-            canRegister = true;
-
-        return Trio.create(list, messageId, canRegister);
-    }
-
-    private void handleError(Throwable throwable) {
-        if (throwable instanceof D2Error) {
-            D2Error exception = (D2Error) throwable;
-            switch (exception.errorCode()) {
-                case UNEXPECTED:
-                    view.displayMessage(view.getContext().getString(R.string.online_search_unexpected));
-                    break;
-                case SEARCH_GRID_PARSE:
-                    view.displayMessage(view.getContext().getString(R.string.online_search_parsing_error));
-                    break;
-                case API_RESPONSE_PROCESS_ERROR:
-                    view.displayMessage(view.getContext().getString(R.string.online_search_error));
-                    break;
-                case API_UNSUCCESSFUL_RESPONSE:
-                    view.displayMessage(view.getContext().getString(R.string.online_search_response_error));
-                    break;
-            }
-        }
-
-//        Crashlytics.logException(throwable);
-    }
-
-    private void getTrackedEntityTypeAttributes() {
-        compositeDisposable.add(searchRepository.trackedEntityTypeAttributes()
-                .subscribeOn(schedulerProvider.io())
-                .observeOn(schedulerProvider.ui())
-                .subscribe(
-                        data -> view.setForm(data, selectedProgram, queryData),
-                        Timber::d)
-        );
-    }
-
-    private void getProgramTrackedEntityAttributes() {
-        compositeDisposable.add(searchRepository.programAttributes(selectedProgram.uid())
-                .subscribeOn(schedulerProvider.io())
-                .observeOn(schedulerProvider.ui())
-                .subscribe(
-                        data -> view.setForm(data, selectedProgram, queryData),
-                        Timber::d)
-        );
-    }
-
-    private void startFilterManager() {
-        compositeDisposable.add(
-                FilterManager.getInstance().asFlowable()
-                        .startWith(FilterManager.getInstance())
-                        .map(filterManager -> searchRepository.searchTrackedEntities(
-                                selectedProgram, trackedEntityType,
-                                filterManager.getOrgUnitUidsFilters(),
-                                filterManager.getStateFilters(),
-                                queryData, NetworkUtils.isOnline(view.getContext())))
-                        .subscribeOn(schedulerProvider.computation())
-                        .observeOn(schedulerProvider.ui())
-                        .subscribe(
-                                view::setLiveData,
-                                Timber::d)
-        );
-    }
 
     @Override
     public TrackedEntityType getTrackedEntityName() {
         return trackedEntity;
+    }
+
+    @Override
+    public TrackedEntityType getTrackedEntityType(String trackedEntityTypeUid) {
+        return searchRepository.getTrackedEntityType(trackedEntityTypeUid).blockingFirst();
     }
 
     @Override
@@ -404,83 +222,78 @@ public class SearchTEPresenter implements SearchTEContractsModule.Presenter {
     //endregion
 
     @Override
-    public void setProgram(Program programSelected) {
-        boolean otherProgramSelected = selectedProgram == programSelected;
-        selectedProgram = programSelected;
-        view.clearList(programSelected == null ? null : programSelected.uid());
-        view.clearData();
-        view.setFabIcon(true);
+    public void setProgram(Program newProgramSelected) {
+        if (newProgramSelected != ALL_TE_TYPES) {
+            String previousProgramUid = selectedProgram != null ? selectedProgram.uid() : "";
+            String currentProgramUid = newProgramSelected.uid();
+            if (isPreviousAndCurrentProgramTheSame(newProgramSelected,
+                    previousProgramUid,
+                    currentProgramUid))
+                return;
+        }
 
-        if (selectedProgram == null)
-            getTrackedEntityTypeAttributes();
-        else
-            getProgramTrackedEntityAttributes();
+        boolean otherProgramSelected;
+        if (newProgramSelected == null) {
+            otherProgramSelected = selectedProgram != null;
+        } else {
+            otherProgramSelected = !newProgramSelected.equals(selectedProgram);
+        }
 
-        if (!otherProgramSelected)
-            queryData.clear();
+        if (otherProgramSelected) {
+            selectedProgram = newProgramSelected;
+            view.clearList(newProgramSelected == null ? null : newProgramSelected.uid());
+            preferences.removeValue(Preference.CURRENT_ORG_UNIT);
+            searchRepository.setCurrentProgram(newProgramSelected != null ? newProgramSelected.uid() : null);
+        }
 
-        if (queryData.isEmpty())
-            queryProcessor.onNext(new HashMap<>());
-        else
-            queryProcessor.onNext(queryData);
+        currentProgram.onNext(newProgramSelected != null ? newProgramSelected.uid() : "");
+    }
+
+    private boolean isPreviousAndCurrentProgramTheSame(Program programSelected, String previousProgramUid, String currentProgramUid) {
+        return previousProgramUid != null && previousProgramUid.equals(currentProgramUid) ||
+                programSelected == selectedProgram;
     }
 
     @Override
     public void onClearClick() {
-        queryData.clear();
-        setProgram(selectedProgram);
+        searchRepository.setCurrentProgram(selectedProgram != null ? selectedProgram.uid() : null);
+        currentProgram.onNext(selectedProgram != null ? selectedProgram.uid() : "");
     }
-
-
-    //endregion
 
     @Override
     public void onBackClick() {
-        view.back();
+        view.onBackClicked();
     }
 
     @Override
-    public void onFabClick(View view, boolean needsSearch) {
-        if (!needsSearch)
-            onEnrollClick(view);
-        else {
-            this.view.analyticsHelper().setEvent(SEARCH_TEI, CLICK, SEARCH_TEI);
-            this.view.clearData();
-            List<String> optionSetIds = new ArrayList<>();
-            this.view.updateFiltersSearch(queryData.entrySet().size());
-            for (Map.Entry<String, String> entry : queryData.entrySet()) {
-                if (entry.getValue().equals("null_os_null"))
-                    optionSetIds.add(entry.getKey());
-            }
-            for (String id : optionSetIds) {
-                queryData.remove(id);
-            }
-            queryProcessor.onNext(queryData);
-        }
+    public void onEnrollClick(HashMap<String, List<String>> queryData) {
+        singleEventEnforcer.processEvent(() -> {
+            manageEnrollClick(queryData);
+            return Unit.INSTANCE;
+        });
     }
 
-    @Override
-    public void onEnrollClick(View view) {
+    public void manageEnrollClick(HashMap<String, List<String>> queryData) {
         if (selectedProgram != null)
-            if (selectedProgram.access().data().write() != null && selectedProgram.access().data().write())
-                enroll(selectedProgram.uid(), null);
+            if (canCreateTei())
+                enroll(selectedProgram.uid(), null, queryData);
             else
-                this.view.displayMessage(view.getContext().getString(R.string.search_access_error));
+                view.displayMessage(view.getContext().getString(R.string.search_access_error));
         else
-            this.view.displayMessage(view.getContext().getString(R.string.search_program_not_selected));
+            view.displayMessage(view.getContext().getString(R.string.search_program_not_selected));
     }
 
-    private void enroll(String programUid, String uid) {
-        selectedEnrollmentDate = Calendar.getInstance().getTime();
 
-        OrgUnitDialog orgUnitDialog = OrgUnitDialog.getInstace().setMultiSelection(false);
-        orgUnitDialog.setTitle("Enrollment Org Unit")
-                .setPossitiveListener(v -> {
-                    if (orgUnitDialog.getSelectedOrgUnit() != null && !orgUnitDialog.getSelectedOrgUnit().isEmpty())
-                        showEnrollmentDatePicker(orgUnitDialog.getSelectedOrgUnitModel(), programUid, uid);
-                    orgUnitDialog.dismiss();
-                })
-                .setNegativeListener(v -> orgUnitDialog.dismiss());
+    private boolean canCreateTei() {
+        boolean programAccess = selectedProgram.access().data().write() != null && selectedProgram.access().data().write();
+        boolean teTypeAccess = d2.trackedEntityModule().trackedEntityTypes().uid(
+                Objects.requireNonNull(selectedProgram.trackedEntityType()).uid()
+        ).blockingGet().access().data().write();
+        return programAccess && teTypeAccess;
+    }
+
+    @Override
+    public void enroll(String programUid, String uid, HashMap<String, List<String>> queryData) {
 
         compositeDisposable.add(getOrgUnits()
                 .subscribeOn(schedulerProvider.io())
@@ -488,160 +301,46 @@ public class SearchTEPresenter implements SearchTEContractsModule.Presenter {
                 .subscribe(
                         allOrgUnits -> {
                             if (allOrgUnits.size() > 1) {
-                                orgUnitDialog.setOrgUnits(allOrgUnits);
-                                orgUnitDialog.setProgram(programUid);
-                                if (!orgUnitDialog.isAdded())
-                                    orgUnitDialog.show(view.getAbstracContext().getSupportFragmentManager(), "OrgUnitEnrollment");
+                                new OUTreeFragment.Builder()
+                                        .singleSelection()
+                                        .onSelection(selectedOrgUnits -> {
+                                            if (!selectedOrgUnits.isEmpty())
+                                                enrollInOrgUnit(selectedOrgUnits.get(0).uid(), programUid, uid, queryData);
+                                            return Unit.INSTANCE;
+                                        })
+                                        .orgUnitScope(new OrgUnitSelectorScope.ProgramCaptureScope(programUid))
+                                        .build()
+                                        .show(view.getAbstracContext().getSupportFragmentManager(), "OrgUnitEnrollment");
                             } else if (allOrgUnits.size() == 1)
-                                showEnrollmentDatePicker(allOrgUnits.get(0), programUid, uid);
+                                enrollInOrgUnit(allOrgUnits.get(0).uid(), programUid, uid, queryData);
                         },
                         Timber::d
                 )
         );
     }
 
-    private void showNativeCalendar(OrganisationUnit selectedOrgUnit, String programUid, String uid) {
-        Calendar c = Calendar.getInstance();
-        int year = c.get(Calendar.YEAR);
-        int month = c.get(Calendar.MONTH);
-        int day = c.get(Calendar.DAY_OF_MONTH);
-
-        DatePickerDialog dateDialog = new DatePickerDialog(view.getContext(), (
-                (datePicker, year1, month1, day1) -> {
-                    Calendar selectedCalendar = Calendar.getInstance();
-                    selectedCalendar.set(Calendar.YEAR, year1);
-                    selectedCalendar.set(Calendar.MONTH, month1);
-                    selectedCalendar.set(Calendar.DAY_OF_MONTH, day1);
-                    selectedCalendar.set(Calendar.HOUR_OF_DAY, 0);
-                    selectedCalendar.set(Calendar.MINUTE, 0);
-                    selectedCalendar.set(Calendar.SECOND, 0);
-                    selectedCalendar.set(Calendar.MILLISECOND, 0);
-                    selectedEnrollmentDate = selectedCalendar.getTime();
-
-                    enrollInOrgUnit(selectedOrgUnit.uid(), programUid, uid, selectedEnrollmentDate);
-
-                }),
-                year,
-                month,
-                day);
-
-        if (selectedOrgUnit.openingDate() != null)
-            dateDialog.getDatePicker().setMinDate(selectedOrgUnit.openingDate().getTime());
-
-        if (selectedOrgUnit.closedDate() == null && !selectedProgram.selectEnrollmentDatesInFuture()) {
-            dateDialog.getDatePicker().setMaxDate(System.currentTimeMillis());
-        } else if (selectedOrgUnit.closedDate() != null && !selectedProgram.selectEnrollmentDatesInFuture()) {
-            if (selectedOrgUnit.closedDate().before(new Date(System.currentTimeMillis()))) {
-                dateDialog.getDatePicker().setMaxDate(selectedOrgUnit.closedDate().getTime());
-            } else {
-                dateDialog.getDatePicker().setMaxDate(System.currentTimeMillis());
-            }
-        } else if (selectedOrgUnit.closedDate() != null && selectedProgram.selectEnrollmentDatesInFuture()) {
-            dateDialog.getDatePicker().setMaxDate(selectedOrgUnit.closedDate().getTime());
-        }
-
-        dateDialog.setTitle(selectedProgram.enrollmentDateLabel());
-        dateDialog.setButton(DialogInterface.BUTTON_NEGATIVE, view.getContext().getString(R.string.date_dialog_clear), (dialog, which) -> {
-            dialog.dismiss();
-        });
-
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
-            dateDialog.setButton(DialogInterface.BUTTON_NEUTRAL, view.getContext().getResources().getString(R.string.change_calendar), (dialog, which) -> {
-                dateDialog.dismiss();
-                showCustomCalendar(selectedOrgUnit, programUid, uid);
-            });
-        }
-
-        dateDialog.show();
-    }
-
-    private void showCustomCalendar(OrganisationUnit selectedOrgUnit, String programUid, String uid) {
-
-        if (dialogDisplayed == null || !dialogDisplayed.isShowing()) {
-            LayoutInflater layoutInflater = LayoutInflater.from(view.getContext());
-            WidgetDatepickerBinding binding = WidgetDatepickerBinding.inflate(layoutInflater);
-            final DatePicker datePicker = binding.widgetDatepicker;
-
-            Calendar c = Calendar.getInstance();
-            datePicker.updateDate(
-                    c.get(Calendar.YEAR),
-                    c.get(Calendar.MONTH),
-                    c.get(Calendar.DAY_OF_MONTH));
-
-            AlertDialog.Builder alertDialog = new AlertDialog.Builder(view.getContext(), R.style.DatePickerTheme)
-                    .setTitle(selectedProgram.enrollmentDateLabel());
-
-            if (selectedOrgUnit.openingDate() != null)
-                datePicker.setMinDate(selectedOrgUnit.openingDate().getTime());
-
-            if (selectedOrgUnit.closedDate() == null && !selectedProgram.selectEnrollmentDatesInFuture()) {
-                datePicker.setMaxDate(System.currentTimeMillis());
-            } else if (selectedOrgUnit.closedDate() != null && !selectedProgram.selectEnrollmentDatesInFuture()) {
-                if (selectedOrgUnit.closedDate().before(new Date(System.currentTimeMillis()))) {
-                    datePicker.setMaxDate(selectedOrgUnit.closedDate().getTime());
-                } else {
-                    datePicker.setMaxDate(System.currentTimeMillis());
-                }
-            } else if (selectedOrgUnit.closedDate() != null && selectedProgram.selectEnrollmentDatesInFuture()) {
-                datePicker.setMaxDate(selectedOrgUnit.closedDate().getTime());
-            }
-
-            alertDialog.setView(binding.getRoot());
-            dialogDisplayed = alertDialog.create();
-
-            binding.changeCalendarButton.setOnClickListener(changeButton -> {
-                showNativeCalendar(selectedOrgUnit, programUid, uid);
-                dialogDisplayed.dismiss();
-            });
-            binding.clearButton.setOnClickListener(clearButton -> dialogDisplayed.dismiss());
-            binding.acceptButton.setOnClickListener(acceptButton -> {
-                Calendar selectedCalendar = Calendar.getInstance();
-                selectedCalendar.set(Calendar.YEAR, datePicker.getYear());
-                selectedCalendar.set(Calendar.MONTH, datePicker.getMonth());
-                selectedCalendar.set(Calendar.DAY_OF_MONTH, datePicker.getDayOfMonth());
-                selectedCalendar.set(Calendar.HOUR_OF_DAY, 0);
-                selectedCalendar.set(Calendar.MINUTE, 0);
-                selectedCalendar.set(Calendar.SECOND, 0);
-                selectedCalendar.set(Calendar.MILLISECOND, 0);
-                selectedEnrollmentDate = selectedCalendar.getTime();
-
-                enrollInOrgUnit(selectedOrgUnit.uid(), programUid, uid, selectedEnrollmentDate);
-                dialogDisplayed.dismiss();
-            });
-            dialogDisplayed.show();
-        }
-    }
-
-
-    private void showEnrollmentDatePicker(OrganisationUnit selectedOrgUnit, String programUid, String uid) {
-        showCustomCalendar(selectedOrgUnit, programUid, uid);
-    }
-
-    private void enrollInOrgUnit(String orgUnitUid, String programUid, String uid, Date enrollmentDate) {
+    private void enrollInOrgUnit(String orgUnitUid, String programUid, String uid, HashMap<String, List<String>> queryData) {
         compositeDisposable.add(
-                searchRepository.saveToEnroll(trackedEntity.uid(), orgUnitUid, programUid, uid, queryData, enrollmentDate)
+                searchRepository.saveToEnroll(trackedEntity.uid(), orgUnitUid, programUid, uid, queryData, view.fromRelationshipTEI())
                         .subscribeOn(schedulerProvider.computation())
                         .observeOn(schedulerProvider.ui())
                         .subscribe(enrollmentAndTEI -> {
-                                    if (view.fromRelationshipTEI() == null) {
-                                        this.view.analyticsHelper().setEvent(CREATE_ENROLL, CLICK, CREATE_ENROLL);
-                                        Intent intent = EnrollmentActivity.Companion.getIntent(view.getContext(), enrollmentAndTEI.val0(), selectedProgram.uid(), EnrollmentActivity.EnrollmentMode.NEW);
-                                        view.getContext().startActivity(intent);
-                                    } else {
-                                        addRelationship(enrollmentAndTEI.val1(), null, false);
-                                    }
+                                    analyticsHelper.setEvent(CREATE_ENROLL, CLICK, CREATE_ENROLL);
+                                    view.goToEnrollment(
+                                            enrollmentAndTEI.getFirst(),
+                                            selectedProgram.uid()
+                                    );
                                 },
                                 Timber::d)
         );
     }
 
     @Override
-    public void onTEIClick(String TEIuid, boolean isOnline) {
+    public void onTEIClick(String TEIuid, String enrollmentUid, boolean isOnline) {
         if (!isOnline) {
-            openDashboard(TEIuid);
+            openDashboard(TEIuid, enrollmentUid);
         } else
-            downloadTei(TEIuid);
-
+            downloadTei(TEIuid, enrollmentUid);
     }
 
     @Override
@@ -649,36 +348,59 @@ public class SearchTEPresenter implements SearchTEContractsModule.Presenter {
         if (teiUid.equals(view.fromRelationshipTEI())) {
             view.displayMessage(view.getContext().getString(R.string.relationship_error_recursive));
         } else if (!online) {
-            view.analyticsHelper().setEvent(ADD_RELATIONSHIP, CLICK, ADD_RELATIONSHIP);
+            analyticsHelper.setEvent(ADD_RELATIONSHIP, CLICK, ADD_RELATIONSHIP);
             Intent intent = new Intent();
-            intent.putExtra("TEI_A_UID", teiUid);
+            intent.putExtra(TEI_A_UID, teiUid);
             if (relationshipTypeUid != null)
                 intent.putExtra("RELATIONSHIP_TYPE_UID", relationshipTypeUid);
             view.getAbstractActivity().setResult(RESULT_OK, intent);
             view.getAbstractActivity().finish();
         } else {
-            view.analyticsHelper().setEvent(ADD_RELATIONSHIP, CLICK, ADD_RELATIONSHIP);
+            analyticsHelper.setEvent(ADD_RELATIONSHIP, CLICK, ADD_RELATIONSHIP);
             downloadTeiForRelationship(teiUid, relationshipTypeUid);
         }
     }
 
     @Override
-    public void downloadTei(String teiUid) {
-        compositeDisposable.add(
-                d2.trackedEntityModule().trackedEntityInstanceDownloader().byUid().in(Collections.singletonList(teiUid)).download()
-                        .subscribeOn(schedulerProvider.io())
-                        .observeOn(schedulerProvider.ui())
-                        .subscribe(
-                                view.downloadProgress(),
-                                Timber::d,
-                                () -> openDashboard(teiUid))
+    public void downloadTei(String teiUid, String enrollmentUid) {
+        compositeDisposable.add(searchRepository.downloadTei(teiUid)
+                .subscribeOn(schedulerProvider.io())
+                .observeOn(schedulerProvider.ui())
+                .subscribe(
+                        view.downloadProgress(),
+                        t -> {
+                            if (t instanceof D2Error d2Error) {
+                                switch (d2Error.errorCode()) {
+                                    case OWNERSHIP_ACCESS_DENIED:
+                                        view.showBreakTheGlass(teiUid, enrollmentUid);
+                                        break;
+                                    default:
+                                        view.displayMessage(resourceManager.parseD2Error(t));
+                                        break;
+                                }
+                            } else {
+                                Timber.e(t);
+                            }
+                        },
+                        () -> {
+                            if (d2.trackedEntityModule().trackedEntityInstances().uid(teiUid).blockingExists()) {
+                                if (teiHasEnrollmentInProgram(teiUid)) {
+                                    openDashboard(teiUid, enrollmentUid);
+                                } else if (canCreateTei()) {
+                                    enroll(selectedProgram.uid(), teiUid, new HashMap<>());
+                                }
+                            } else {
+                                view.couldNotDownload(trackedEntity.displayName());
+                            }
+                        })
         );
     }
 
-    @Override
-    public String nameOUByUid(String uid) {
-        OrganisationUnit organisationUnit = d2.organisationUnitModule().organisationUnits().uid(uid).blockingGet();
-        return organisationUnit != null ? organisationUnit.name() : null;
+    private boolean teiHasEnrollmentInProgram(String teiUid) {
+        return !d2.enrollmentModule().enrollments()
+                .byTrackedEntityInstance().eq(teiUid)
+                .byProgram().eq(selectedProgram.uid())
+                .blockingIsEmpty();
     }
 
     @Override
@@ -686,11 +408,14 @@ public class SearchTEPresenter implements SearchTEContractsModule.Presenter {
         List<String> teiUids = new ArrayList<>();
         teiUids.add(TEIuid);
         compositeDisposable.add(
-                d2.trackedEntityModule().trackedEntityInstanceDownloader().byUid().in(teiUids).download()
+                d2.trackedEntityModule().trackedEntityInstanceDownloader()
+                        .byUid().in(teiUids)
+                        .overwrite(true)
+                        .download()
                         .subscribeOn(schedulerProvider.io())
                         .observeOn(schedulerProvider.ui())
                         .subscribe(
-                                data -> Timber.d("DOWNLOADING TEI %s : %s%", TEIuid, data.percentage()),
+                                view.downloadProgress(),
                                 Timber::d,
                                 () -> addRelationship(TEIuid, relationshipTypeUid, false))
         );
@@ -701,11 +426,8 @@ public class SearchTEPresenter implements SearchTEContractsModule.Presenter {
         return searchRepository.getOrgUnits(selectedProgram != null ? selectedProgram.uid() : null);
     }
 
-    private void openDashboard(String TEIuid) {
-        Bundle bundle = new Bundle();
-        bundle.putString("TEI_UID", TEIuid);
-        bundle.putString("PROGRAM_UID", selectedProgram != null ? selectedProgram.uid() : null);
-        view.startActivity(TeiDashboardMobileActivity.class, bundle, false, false, null);
+    private void openDashboard(String teiUid, String enrollmentUid) {
+        view.openDashboard(teiUid, selectedProgram != null ? selectedProgram.uid() : null, enrollmentUid);
     }
 
     @Override
@@ -713,30 +435,11 @@ public class SearchTEPresenter implements SearchTEContractsModule.Presenter {
         return searchRepository.getProgramColor(uid);
     }
 
-    @Override
-    public HashMap<String, String> getQueryData() {
-        return queryData;
-    }
 
     @Override
     public void onSyncIconClick(String teiUid) {
-        view.showSyncDialog(
-                new SyncStatusDialog.Builder()
-                        .setConflictType(SyncStatusDialog.ConflictType.TEI)
-                        .setUid(teiUid)
-                        .onDismissListener(hasChanged -> {
-                            if(hasChanged && view.isMapVisible())
-                                mapProcessor.onNext(new Unit());
-                            else if(hasChanged)
-                                queryProcessor.onNext(queryData);
-                        })
-                        .build()
-        );
-    }
-
-    @Override
-    public void showFilter() {
-        view.showHideFilter();
+        matomoAnalyticsController.trackEvent(TRACKER_LIST, SYNC_TEI, CLICK);
+        view.showSyncDialog(teiUid);
     }
 
     @Override
@@ -750,19 +453,10 @@ public class SearchTEPresenter implements SearchTEContractsModule.Presenter {
     }
 
     @Override
-    public void closeFilterClick() {
-        view.closeFilters();
-    }
-
-    @Override
     public void getMapData() {
-        mapProcessor.onNext(new Unit());
+        FilterManager.getInstance().publishData();
     }
 
-    @Override
-    public void getEnrollmentMapData() {
-        enrollmentMapProcessor.onNext(new Unit());
-    }
 
     @Override
     public Drawable getSymbolIcon() {
@@ -770,18 +464,18 @@ public class SearchTEPresenter implements SearchTEContractsModule.Presenter {
 
         if (teiType.style() != null && teiType.style().icon() != null) {
             return
-                    ObjectStyleUtils.getIconResource(view.getContext(), teiType.style().icon(), R.drawable.mapbox_marker_icon_default);
+                    ObjectStyleUtils.getIconResource(view.getContext(), teiType.style().icon(), R.drawable.ic_default_icon, colorUtils);
         } else
-            return AppCompatResources.getDrawable(view.getContext(), R.drawable.mapbox_marker_icon_default);
+            return AppCompatResources.getDrawable(view.getContext(), R.drawable.ic_default_icon);
     }
 
     @Override
     public Drawable getEnrollmentSymbolIcon() {
         if (selectedProgram != null) {
             if (selectedProgram.style() != null && selectedProgram.style().icon() != null) {
-                return ObjectStyleUtils.getIconResource(view.getContext(), selectedProgram.style().icon(), R.drawable.ic_program_default);
+                return ObjectStyleUtils.getIconResource(view.getContext(), selectedProgram.style().icon(), R.drawable.ic_default_outline, colorUtils);
             } else
-                return AppCompatResources.getDrawable(view.getContext(), R.drawable.ic_program_default);
+                return AppCompatResources.getDrawable(view.getContext(), R.drawable.ic_default_outline);
         }
 
         return null;
@@ -792,7 +486,7 @@ public class SearchTEPresenter implements SearchTEContractsModule.Presenter {
         TrackedEntityType teiType = d2.trackedEntityModule().trackedEntityTypes().withTrackedEntityTypeAttributes().uid(trackedEntityType).blockingGet();
 
         if (teiType.style() != null && teiType.style().color() != null) {
-            return ColorUtils.parseColor(teiType.style().color());
+            return colorUtils.parseColor(Objects.requireNonNull(teiType.style().color()));
         } else
             return -1;
     }
@@ -800,8 +494,85 @@ public class SearchTEPresenter implements SearchTEContractsModule.Presenter {
     @Override
     public int getEnrollmentColor() {
         if (selectedProgram != null && selectedProgram.style() != null && selectedProgram.style().color() != null)
-            return ColorUtils.parseColor(selectedProgram.style().color());
+            return colorUtils.parseColor(Objects.requireNonNull(selectedProgram.style().color()));
         else
             return -1;
+    }
+
+    @Override
+    public HashMap<String, StageStyle> getProgramStageStyle() {
+        HashMap<String, StageStyle> stagesStyleMap = new HashMap<>();
+        if (selectedProgram != null) {
+            List<ProgramStage> programStages = d2.programModule().programStages().byProgramUid().eq(selectedProgram.uid()).byFeatureType().neq(FeatureType.NONE).blockingGet();
+            for (ProgramStage stage : programStages) {
+                int color;
+                Drawable icon;
+                if (stage.style() != null && stage.style().color() != null) {
+                    color = colorUtils.parseColor(Objects.requireNonNull(stage.style().color()));
+                } else {
+                    color = -1;
+                }
+                if (stage.style() != null && stage.style().icon() != null) {
+                    icon = ObjectStyleUtils.getIconResource(view.getContext(), stage.style().icon(), R.drawable.ic_clinical_f_outline, colorUtils);
+                } else {
+                    icon = AppCompatResources.getDrawable(view.getContext(), R.drawable.ic_clinical_f_outline);
+                }
+                stagesStyleMap.put(stage.displayName(), new StageStyle(color, Objects.requireNonNull(icon)));
+            }
+        }
+        return stagesStyleMap;
+    }
+
+    @Override
+    public void deleteRelationship(String relationshipUid) {
+        try {
+            d2.relationshipModule().relationships().withItems().uid(relationshipUid).blockingDelete();
+        } catch (D2Error error) {
+            Timber.d(error);
+        } finally {
+            analyticsHelper.setEvent(DELETE_RELATIONSHIP, CLICK, DELETE_RELATIONSHIP);
+        }
+    }
+
+    @RestrictTo(RestrictTo.Scope.TESTS)
+    @Override
+    public void setProgramForTesting(Program program) {
+        selectedProgram = program;
+    }
+
+    @Override
+    public void clearOtherFiltersIfWebAppIsConfig() {
+        List<FilterItem> filters = filterRepository.homeFilters();
+        disableHomeFilters.execute(filters);
+    }
+
+    @Override
+    public void setOrgUnitFilters(List<OrganisationUnit> selectedOrgUnits) {
+        FilterManager.getInstance().addOrgUnits(selectedOrgUnits);
+    }
+
+    @Override
+    public void trackSearchAnalytics() {
+        matomoAnalyticsController.trackEvent(SEARCH, OPEN_ANALYTICS, CLICK);
+    }
+
+    @Override
+    public void trackSearchMapVisualization() {
+        matomoAnalyticsController.trackEvent(SEARCH, MAP_VISUALIZATION, CLICK);
+    }
+
+    @Override
+    public void setOpeningFilterToNone() {
+        filterRepository.collapseAllFilters();
+    }
+
+    public List<ProgramSpinnerModel> applySyncStatus(List<Program> programs) {
+        return programs.stream().map(program -> new ProgramSpinnerModel(
+                program.uid(),
+                program.displayName(),
+                Objects.requireNonNull(
+                        syncStatusController.observeDownloadProcess().getValue()
+                ).isProgramDownloading(program.uid())
+        )).collect(Collectors.toList());
     }
 }

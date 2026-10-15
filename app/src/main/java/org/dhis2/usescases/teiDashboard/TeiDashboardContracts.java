@@ -1,36 +1,35 @@
 package org.dhis2.usescases.teiDashboard;
 
-import android.os.Bundle;
+import androidx.lifecycle.LiveData;
 
 import org.dhis2.usescases.general.AbstractActivityContracts;
+import org.hisp.dhis.android.core.enrollment.EnrollmentStatus;
 import org.hisp.dhis.android.core.program.Program;
-
-/**
- * QUADRAM. Created by ppajuelo on 30/11/2017.
- */
 
 public class TeiDashboardContracts {
 
     public interface View extends AbstractActivityContracts.View {
 
-        void init(String teUid, String programUid);
-
-        void setData(DashboardProgramModel program);
-
-        void setDataWithOutProgram(DashboardProgramModel programModel);
-
-        void goToEnrollmentList(Bundle extras);
+        void goToEnrollmentList();
 
         void restoreAdapter(String programUid);
 
-        void handleTEIdeletion();
+        void handleTeiDeletion();
 
-        void handleEnrollmentDeletion(Boolean hasMoreEnrollments);
+        void authorityErrorMessage();
+
+        void updateNoteBadge(int numberOfNotes);
+
+        void hideTabsAndDisableSwipe();
+
+        void showTabsAndEnableSwipe();
+
+        void displayStatusError(StatusChangeResultCode statusCode);
+
+        void showOrgUnitSelector(String programUid);
     }
 
     public interface Presenter {
-
-        void init(View view, String uid, String programUid);
 
         void showDescription(String description);
 
@@ -42,13 +41,36 @@ public class TeiDashboardContracts {
 
         void onDettach();
 
-        void getData();
-
         String getProgramUid();
 
         void deleteTei();
 
-        void deleteEnrollment();
+        void initNoteCounter();
 
+        void refreshTabCounters();
+
+        void prefSaveCurrentProgram(String programUid);
+
+        void handleShowHideFilters(boolean showFilter);
+
+        EnrollmentStatus getEnrollmentStatus(String enrollmentUid);
+
+        void updateEnrollmentStatus(String enrollmentUid, EnrollmentStatus status);
+
+        String getTEType();
+
+        void trackDashboardAnalytics();
+
+        void trackDashboardRelationships();
+
+        void trackDashboardNotes();
+
+        Boolean checkIfTEICanBeDeleted();
+
+        Boolean checkIfEnrollmentCanBeDeleted(String enrollmentUid);
+
+        void onTransferClick();
+
+        boolean hasWriteAccess();
     }
 }

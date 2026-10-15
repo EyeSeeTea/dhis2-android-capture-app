@@ -20,9 +20,8 @@ import androidx.recyclerview.widget.DividerItemDecoration;
 import com.google.gson.Gson;
 
 import org.dhis2.R;
-import org.dhis2.data.tuples.Pair;
 import org.dhis2.databinding.ErrorDialogBinding;
-import org.hisp.dhis.android.core.imports.TrackerImportConflict;
+import org.dhis2.usescases.settings.models.ErrorViewModel;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -32,25 +31,22 @@ import io.reactivex.android.schedulers.AndroidSchedulers;
 import io.reactivex.disposables.CompositeDisposable;
 import io.reactivex.processors.FlowableProcessor;
 import io.reactivex.schedulers.Schedulers;
+import kotlin.Pair;
 import timber.log.Timber;
-
-/**
- * QUADRAM. Created by frodriguez on 5/4/2018.
- */
 
 public class ErrorDialog extends DialogFragment {
 
     private String title;
-    private List<TrackerImportConflict> data = new ArrayList<>();
+    private List<ErrorViewModel> data = new ArrayList<>();
     private DividerItemDecoration divider;
     public static String TAG = "ERROR_DIALOG";
     private String shareTitle;
     private String shareMessageTitle;
     private ObservableBoolean sharing = new ObservableBoolean(false);
     private CompositeDisposable disposable;
-    private ObservableArrayList<TrackerImportConflict> shareData;
+    private ObservableArrayList<ErrorViewModel> shareData;
 
-    public ErrorDialog setData(List<TrackerImportConflict> data) {
+    public ErrorDialog setData(List<ErrorViewModel> data) {
         this.data = data;
         return this;
     }
@@ -113,7 +109,7 @@ public class ErrorDialog extends DialogFragment {
         return binding.getRoot();
     }
 
-    private void subscribeToErrors(FlowableProcessor<Pair<Boolean, TrackerImportConflict>> pairFlowableProcessor) {
+    private void subscribeToErrors(FlowableProcessor<Pair<Boolean, ErrorViewModel>> pairFlowableProcessor) {
         if (disposable == null)
             disposable = new CompositeDisposable();
         disposable.add(pairFlowableProcessor
@@ -121,10 +117,10 @@ public class ErrorDialog extends DialogFragment {
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(
                         pair -> {
-                            if (pair.val0())
-                                shareData.add(pair.val1());
+                            if (pair.getFirst())
+                                shareData.add(pair.getSecond());
                             else
-                                shareData.remove(pair.val1());
+                                shareData.remove(pair.getSecond());
                         },
                         Timber::e
                 ));

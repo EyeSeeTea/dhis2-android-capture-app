@@ -28,42 +28,26 @@ public class DataSetInitialRepositoryImpl implements DataSetInitialRepository {
         this.dataSetUid = dataSetUid;
     }
 
-    @Override
-    public Flowable<List<DateRangeInputPeriodModel>> getDataInputPeriod() {
-        return Flowable.just(d2.dataSetModule().dataSets().withDataInputPeriods().byUid().eq(dataSetUid).one().blockingGet())
-                .flatMapIterable(dataSet -> dataSet.dataInputPeriods())
-                .flatMap(dataInputPeriod ->
-                        Flowable.just(d2.periodModule().periods().byPeriodId().eq(dataInputPeriod.period().uid()).blockingGet())
-                                .flatMapIterable(periods -> periods)
-                                .map(period -> {
-                                    Date periodStartDate = period.startDate();
-                                    Date periodEndDate = period.endDate();
-
-                                    return DateRangeInputPeriodModel.create(dataSetUid,
-                                            dataInputPeriod.period().uid(), dataInputPeriod.openingDate(),
-                                            dataInputPeriod.closingDate(), periodStartDate, periodEndDate);
-                                })
-                ).toList().toFlowable();
-    }
-
     @NonNull
     @Override
     public Observable<DataSetInitialModel> dataSet() {
-        return Observable.just(d2.dataSetModule().dataSets().byUid().eq(dataSetUid).one().blockingGet())
+        return d2.dataSetModule().dataSets().uid(dataSetUid).get()
                 .map(dataSet -> {
-                    String categoryComboDisplayName = d2.categoryModule().categoryCombos().byUid().eq(dataSet.categoryCombo().uid()).one().blockingGet().displayName();
-                    CategoryCombo categoryCombos = d2.categoryModule().categoryCombos().withCategories().byUid().eq(dataSet.categoryCombo().uid()).one().blockingGet();
+                    CategoryCombo categoryCombos = d2.categoryModule()
+                            .categoryCombos().withCategories()
+                            .uid(dataSet.categoryCombo().uid())
+                            .blockingGet();
 
-                    return DataSetInitialModel.create(
+                    return new DataSetInitialModel(
                             dataSet.displayName(),
                             dataSet.description(),
                             dataSet.categoryCombo().uid(),
-                            categoryComboDisplayName,
+                            categoryCombos.displayName(),
                             dataSet.periodType(),
                             categoryCombos.categories(),
                             dataSet.openFuturePeriods()
                     );
-                });
+                }).toObservable();
     }
 
     @NonNull
@@ -78,16 +62,11 @@ public class DataSetInitialRepositoryImpl implements DataSetInitialRepository {
     @NonNull
     @Override
     public Observable<List<CategoryOption>> catCombo(String categoryUid) {
-        return Observable.just(d2.categoryModule().categories().withCategoryOptions().byUid().eq(categoryUid).one().blockingGet())
-                .map(Category::categoryOptions)
-                .map(list -> {
-                    Iterator<CategoryOption> iterator = list.iterator();
-                    while (iterator.hasNext())
-                        if (!iterator.next().access().data().write())
-                            iterator.remove();
-
-                    return list;
-                });
+        return d2.categoryModule()
+                .categoryOptions()
+                .byCategoryUid(categoryUid)
+                .withOrganisationUnits()
+                .get().toObservable();
     }
 
     @NonNull
@@ -107,5 +86,10 @@ public class DataSetInitialRepositoryImpl implements DataSetInitialRepository {
 
             return d2.periodModule().periodHelper().getPeriod(periodType, date).periodId();
         });
+    }
+
+    @Override
+    public CategoryOption getCategoryOption(String selectedOption) {
+        return d2.categoryModule().categoryOptions().uid(selectedOption).blockingGet();
     }
 }

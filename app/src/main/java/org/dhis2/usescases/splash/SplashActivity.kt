@@ -1,6 +1,8 @@
 package org.dhis2.usescases.splash
 
+import android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE
 import android.os.Bundle
+import android.os.Debug
 import android.text.TextUtils.isEmpty
 import android.view.LayoutInflater
 import android.view.View
@@ -8,10 +10,8 @@ import android.widget.Button
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.databinding.DataBindingUtil
-import com.google.firebase.iid.FirebaseInstanceId
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.scottyab.rootbeer.RootBeer
-import javax.inject.Inject
-import javax.inject.Named
 import org.dhis2.App
 import org.dhis2.BuildConfig
 import org.dhis2.R
@@ -20,9 +20,12 @@ import org.dhis2.usescases.general.ActivityGlobalAbstract
 import org.dhis2.usescases.login.LoginActivity
 import org.dhis2.usescases.main.MainActivity
 import org.dhis2.usescases.sync.SyncActivity
-import timber.log.Timber
+import javax.inject.Inject
+import javax.inject.Named
 
-class SplashActivity : ActivityGlobalAbstract(), SplashView {
+class SplashActivity :
+    ActivityGlobalAbstract(),
+    SplashView {
     companion object {
         const val FLAG = "FLAG"
     }
@@ -46,30 +49,43 @@ class SplashActivity : ActivityGlobalAbstract(), SplashView {
         super.onCreate(savedInstanceState)
         binding = DataBindingUtil.setContentView(this, R.layout.activity_splash)
 
-        FirebaseInstanceId.getInstance().instanceId
-            .addOnCompleteListener {
-                if (!it.isSuccessful) {
-                    Timber.tag("NOTIFICATION").d("GET INSTANCE FAILED")
-                } else {
-                    Timber.tag("NOTIFICATION").d("TOKEN IS: %s", it.result!!.token)
-                }
-            }
-
         renderFlag(flag)
     }
 
     override fun onResume() {
         super.onResume()
 
-        if (BuildConfig.DEBUG || !RootBeer(this).isRootedWithoutBusyBoxCheck) {
-            presenter.init()
-        } else {
-            showRootedDialog(
+        val isRooted = (!BuildConfig.DEBUG && BuildConfig.FLAVOR != "dhis2Training")  && RootBeer(this).isRootedWithBusyBoxCheck
+        val isDebuggerActive = isDebuggerEnable() && detectDebugger()
+
+        when {
+            isRooted -> showRootedDialog(
                 getString(R.string.security_title),
-                getString(R.string.security_rooted_message)
+                getString(R.string.security_rooted_message),
             )
+
+            isDebuggerActive -> showRootedDialog(
+                getString(R.string.security_title),
+                getString(R.string.security_debugger_message),
+            )
+
+            else -> presenter.init()
         }
     }
+
+    private fun isDebuggerEnable(): Boolean =
+        if (!BuildConfig.DEBUG && BuildConfig.FLAVOR != "dhis2Training") {
+            context.applicationContext.applicationInfo.flags and FLAG_DEBUGGABLE != 0
+        } else {
+            false
+        }
+
+    private fun detectDebugger(): Boolean =
+        if (!BuildConfig.DEBUG && BuildConfig.FLAVOR != "dhis2Training") {
+            Debug.isDebuggerConnected()
+        } else {
+            false
+        }
 
     override fun onPause() {
         presenter.destroy()
@@ -77,11 +93,12 @@ class SplashActivity : ActivityGlobalAbstract(), SplashView {
     }
 
     override fun renderFlag(flagName: String) {
-        val resource = if (!isEmpty(flagName)) {
-            resources.getIdentifier(flagName, "drawable", packageName)
-        } else {
-            -1
-        }
+        val resource =
+            if (!isEmpty(flagName)) {
+                resources.getIdentifier(flagName, "drawable", packageName)
+            } else {
+                -1
+            }
         if (resource != -1) {
             binding.flag.setImageResource(resource)
             binding.logo.visibility = View.GONE
@@ -89,8 +106,11 @@ class SplashActivity : ActivityGlobalAbstract(), SplashView {
         }
     }
 
-    private fun showRootedDialog(title: String, message: String) {
-        alertDialog = AlertDialog.Builder(activity).create()
+    private fun showRootedDialog(
+        title: String,
+        message: String,
+    ) {
+        alertDialog = MaterialAlertDialogBuilder(activity, R.style.MaterialDialog).create()
         if (!alertDialog.isShowing) {
             // TITLE
             val titleView =
@@ -116,14 +136,36 @@ class SplashActivity : ActivityGlobalAbstract(), SplashView {
     override fun goToNextScreen(
         isUserLogged: Boolean,
         sessionLocked: Boolean,
-        initialSyncDone: Boolean
+        initialSyncDone: Boolean,
+        initialDataSyncDone: Boolean,
     ) {
         if (isUserLogged && initialSyncDone && !sessionLocked) {
-            startActivity(MainActivity::class.java, null, true, true, null)
+            startActivity(
+                MainActivity::class.java,
+                MainActivity.bundle(launchDataSync = initialDataSyncDone),
+                true,
+                true,
+                null,
+            )
         } else if (isUserLogged && !initialSyncDone) {
-            startActivity(SyncActivity::class.java, null, true, true, null)
+            startActivity(
+                SyncActivity::class.java,
+                null,
+                true,
+                true,
+                null,
+            )
         } else {
-            startActivity(LoginActivity::class.java, null, true, true, null)
+            startActivity(
+                LoginActivity::class.java,
+                LoginActivity.bundle(
+                    accountsCount = presenter.getAccounts(),
+                    fromSplash = true,
+                ),
+                true,
+                true,
+                null,
+            )
         }
     }
 }

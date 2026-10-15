@@ -1,303 +1,209 @@
 package org.dhis2.usescases.searchTrackEntity;
 
-import android.database.Cursor;
 import android.database.sqlite.SQLiteConstraintException;
-
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.lifecycle.LiveData;
-import androidx.paging.DataSource;
-import androidx.paging.LivePagedListBuilder;
-import androidx.paging.PagedList;
-
-import com.squareup.sqlbrite2.BriteDatabase;
-
-import org.dhis2.Bindings.ExtensionsKt;
-import org.dhis2.data.tuples.Pair;
-import org.dhis2.data.tuples.Trio;
-import org.dhis2.usescases.searchTrackEntity.adapters.SearchTeiModel;
-import org.dhis2.utils.CodeGenerator;
-import org.dhis2.utils.Constants;
-import org.dhis2.utils.DateUtils;
-import org.dhis2.utils.ValueUtils;
-import org.dhis2.utils.filters.FilterManager;
+import org.dhis2.commons.Constants;
+import org.dhis2.commons.data.EntryMode;
+import org.dhis2.commons.date.DateUtils;
+import org.dhis2.commons.filters.FilterManager;
+import org.dhis2.commons.filters.data.FilterPresenter;
+import org.dhis2.commons.resources.ResourceManager;
+import org.dhis2.commons.viewmodel.DispatcherProvider;
+import org.dhis2.data.dhislogic.DhisEnrollmentUtils;
+import org.dhis2.data.forms.dataentry.SearchTEIRepository;
+import org.dhis2.data.forms.dataentry.ValueStore;
+import org.dhis2.data.forms.dataentry.ValueStoreImpl;
+import org.dhis2.data.search.SearchParametersModel;
+import org.dhis2.metadata.usecases.FileResourceConfiguration;
+import org.dhis2.metadata.usecases.ProgramConfiguration;
+import org.dhis2.metadata.usecases.TrackedEntityInstanceConfiguration;
+import org.dhis2.mobile.commons.customintents.CustomIntentRepository;
+import org.dhis2.mobile.commons.model.CustomIntentActionTypeModel;
+import org.dhis2.mobile.commons.network.NetworkStatusProvider;
+import org.dhis2.mobile.commons.reporting.CrashReportController;
+import org.dhis2.ui.ThemeManager;
+import org.dhis2.usescases.teiDownload.TeiDownloader;
 import org.hisp.dhis.android.core.D2;
+import org.hisp.dhis.android.core.arch.call.D2Progress;
 import org.hisp.dhis.android.core.arch.helpers.UidsHelper;
-import org.hisp.dhis.android.core.common.ObjectStyle;
-import org.hisp.dhis.android.core.common.State;
+import org.hisp.dhis.android.core.common.FeatureType;
 import org.hisp.dhis.android.core.common.ValueType;
-import org.hisp.dhis.android.core.enrollment.Enrollment;
 import org.hisp.dhis.android.core.enrollment.EnrollmentCreateProjection;
-import org.hisp.dhis.android.core.enrollment.EnrollmentStatus;
-import org.hisp.dhis.android.core.event.EventCollectionRepository;
-import org.hisp.dhis.android.core.event.EventStatus;
 import org.hisp.dhis.android.core.organisationunit.OrganisationUnit;
-import org.hisp.dhis.android.core.organisationunit.OrganisationUnitMode;
-import org.hisp.dhis.android.core.period.DatePeriod;
 import org.hisp.dhis.android.core.program.Program;
 import org.hisp.dhis.android.core.program.ProgramTrackedEntityAttribute;
+import org.hisp.dhis.android.core.settings.AnalyticsDhisVisualizationsGroup;
+import org.hisp.dhis.android.core.settings.ProgramConfigurationSetting;
 import org.hisp.dhis.android.core.trackedentity.TrackedEntityAttribute;
-import org.hisp.dhis.android.core.trackedentity.TrackedEntityAttributeValue;
-import org.hisp.dhis.android.core.trackedentity.TrackedEntityInstance;
 import org.hisp.dhis.android.core.trackedentity.TrackedEntityInstanceCreateProjection;
 import org.hisp.dhis.android.core.trackedentity.TrackedEntityType;
 import org.hisp.dhis.android.core.trackedentity.TrackedEntityTypeAttribute;
-import org.hisp.dhis.android.core.trackedentity.search.TrackedEntityInstanceQueryCollectionRepository;
+import org.hisp.dhis.android.core.trackedentity.internal.TrackedEntityInstanceDownloader;
+import org.hisp.dhis.android.core.trackedentity.search.TrackedEntitySearchCollectionRepository;
+import org.jetbrains.annotations.NotNull;
 
-import java.text.ParseException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
-import java.util.Iterator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
-import javax.annotation.Nonnull;
-
-import io.reactivex.Flowable;
+import dhis2.org.analytics.charts.Charts;
 import io.reactivex.Observable;
 import io.reactivex.Single;
-import timber.log.Timber;
-
-import static android.text.TextUtils.isEmpty;
-
-/**
- * QUADRAM. Created by ppajuelo on 02/11/2017.
- */
+import kotlin.Pair;
 
 public class SearchRepositoryImpl implements SearchRepository {
 
-    private final BriteDatabase briteDatabase;
-
-    private final String PROGRAM_TRACKED_ENTITY_ATTRIBUTES_VALUES_PROGRAM_QUERY = String.format(
-            "SELECT %s.*, %s.%s, %s.%s FROM %s " +
-                    "JOIN %s ON %s.%s = %s.%s " +
-                    "JOIN %s ON %s.%s = %s.%s " +
-                    "WHERE %s.%s = ? AND %s.%s = ? AND " +
-                    "%s.%s = 1 " +
-                    "ORDER BY %s.%s ASC",
-            "TrackedEntityAttributeValue", "TrackedEntityAttribute", "valueType", "TrackedEntityAttribute", "optionSet", "TrackedEntityAttributeValue",
-            "ProgramTrackedEntityAttribute", "ProgramTrackedEntityAttribute", "trackedEntityAttribute", "TrackedEntityAttributeValue", "trackedEntityAttribute",
-            "TrackedEntityAttribute", "TrackedEntityAttribute", "uid", "TrackedEntityAttributeValue", "trackedEntityAttribute",
-            "ProgramTrackedEntityAttribute", "program", "TrackedEntityAttributeValue", "trackedEntityInstance",
-            "ProgramTrackedEntityAttribute", "displayInList",
-            "ProgramTrackedEntityAttribute", "sortOrder");
-
-    private final String PROGRAM_TRACKED_ENTITY_ATTRIBUTES_VALUES_QUERY = String.format(
-            "SELECT DISTINCT %s.*, TrackedEntityAttribute.valueType, TrackedEntityAttribute.optionSet, ProgramTrackedEntityAttribute.displayInList FROM %s " +
-                    "JOIN %s ON %s.%s = %s.%s " +
-                    "LEFT JOIN ProgramTrackedEntityAttribute ON ProgramTrackedEntityAttribute.trackedEntityAttribute = TrackedEntityAttribute.uid " +
-                    "WHERE %s.%s = ? AND %s.%s = 1 ORDER BY %s.%s ASC",
-            "TrackedEntityAttributeValue", "TrackedEntityAttributeValue",
-            "TrackedEntityAttribute", "TrackedEntityAttribute", "uid", "TrackedEntityAttributeValue", "trackedEntityAttribute",
-            "TrackedEntityAttributeValue", "trackedEntityInstance",
-            "ProgramTrackedEntityAttribute", "displayInList",
-            "TrackedEntityAttribute", "sortOrderInListNoProgram"
-    );
-
     private final String teiType;
+    private final ResourceManager resources;
     private final D2 d2;
+    private final DispatcherProvider dispatcherProvider;
+    private TrackedEntitySearchCollectionRepository trackedEntityInstanceQuery;
+    private FilterPresenter filterPresenter;
+    private String currentProgram;
+    private final Charts charts;
+    private final CrashReportController crashReportController;
+    private DateUtils dateUtils;
+    private final NetworkStatusProvider networkStatusProvider;
+    private final SearchTEIRepository searchTEIRepository;
+    private TrackedEntityInstanceDownloader downloadRepository = null;
+    private ThemeManager themeManager;
+    private HashSet<String> fetchedTeiUids = new HashSet<>();
+    private TeiDownloader teiDownloader;
+    private HashMap<String, Program> programCache = new HashMap<>();
 
+    private CustomIntentRepository customIntentRepository;
 
-    SearchRepositoryImpl(CodeGenerator codeGenerator, BriteDatabase briteDatabase, String teiType, D2 d2) {
-        this.briteDatabase = briteDatabase;
+    SearchRepositoryImpl(String teiType,
+                         @Nullable String initialProgram,
+                         D2 d2,
+                         FilterPresenter filterPresenter,
+                         ResourceManager resources,
+                         Charts charts,
+                         CrashReportController crashReportController,
+                         NetworkStatusProvider networkStatusProvider,
+                         SearchTEIRepository searchTEIRepository,
+                         ThemeManager themeManager,
+                         DateUtils dateUtils,
+                         CustomIntentRepository customIntentRepository,
+                         DispatcherProvider dispatcherProvider
+    ) {
         this.teiType = teiType;
         this.d2 = d2;
+        this.resources = resources;
+        this.filterPresenter = filterPresenter;
+        this.charts = charts;
+        this.crashReportController = crashReportController;
+        this.dateUtils = dateUtils;
+        this.currentProgram = initialProgram;
+        this.networkStatusProvider = networkStatusProvider;
+        this.searchTEIRepository = searchTEIRepository;
+        this.themeManager = themeManager;
+        this.teiDownloader = new TeiDownloader(
+                new ProgramConfiguration(d2),
+                new TrackedEntityInstanceConfiguration(d2),
+                new FileResourceConfiguration(d2),
+                currentProgram,
+                resources);
+        this.customIntentRepository = customIntentRepository;
+        this.dispatcherProvider = dispatcherProvider;
     }
 
-
-    @NonNull
-    @Override
-    public Observable<List<TrackedEntityAttribute>> programAttributes(String programId) {
-        return d2.programModule().programTrackedEntityAttributes().byProgram().eq(programId).get().toObservable()
-                .flatMap(attributes -> {
-                    List<String> uids = new ArrayList<>();
-                    for (ProgramTrackedEntityAttribute pteAttribute : attributes) {
-                        if (pteAttribute.searchable())
-                            uids.add(pteAttribute.trackedEntityAttribute().uid());
-                        else if (d2.trackedEntityModule().trackedEntityAttributes().byUid().eq(pteAttribute.trackedEntityAttribute().uid()).one().blockingGet().unique())
-                            uids.add(pteAttribute.trackedEntityAttribute().uid());
-                    }
-                    return Observable.just(d2.trackedEntityModule().trackedEntityAttributes().byUid().in(uids).blockingGet());
-                });
-    }
 
     @Override
     public Observable<List<Program>> programsWithRegistration(String programTypeId) {
-        return Observable.fromCallable(() -> d2.organisationUnitModule().organisationUnits().byOrganisationUnitScope(OrganisationUnit.Scope.SCOPE_DATA_CAPTURE).blockingGet())
+        return d2.organisationUnitModule().organisationUnits().byOrganisationUnitScope(OrganisationUnit.Scope.SCOPE_DATA_CAPTURE).get()
                 .map(UidsHelper::getUidsList)
-                .flatMap(orgUnitsUids -> Observable.just(d2.programModule().programs()
+                .flatMap(orgUnitsUids -> d2.programModule().programs()
                         .byOrganisationUnitList(orgUnitsUids)
                         .byRegistration().isTrue()
                         .byTrackedEntityTypeUid().eq(teiType)
-                        .blockingGet()));
+                        .get()).toObservable();
     }
 
-    @NonNull
     @Override
-    public LiveData<PagedList<SearchTeiModel>> searchTrackedEntities(@Nullable Program selectedProgram,
-                                                                     @NonNull String trackedEntityType,
-                                                                     @NonNull List<String> orgUnits,
-                                                                     @Nonnull List<State> states,
-                                                                     @Nullable HashMap<String, String> queryData,
-                                                                     boolean isOnline) {
+    public void clearFetchedList() {
+        fetchedTeiUids.clear();
+    }
 
-        TrackedEntityInstanceQueryCollectionRepository trackedEntityInstanceQuery = d2.trackedEntityModule().trackedEntityInstanceQuery();
-        if (selectedProgram != null)
-            trackedEntityInstanceQuery = trackedEntityInstanceQuery.byProgram().eq(selectedProgram.uid());
-        else
-            trackedEntityInstanceQuery = trackedEntityInstanceQuery.byTrackedEntityType().eq(trackedEntityType);
 
-        OrganisationUnitMode ouMode;
-        if (orgUnits.isEmpty()) {
-            orgUnits.addAll(
-                    UidsHelper.getUidsList(d2.organisationUnitModule().organisationUnits()
-                            .byRootOrganisationUnit(true)
-//                            .byOrganisationUnitScope(OrganisationUnit.Scope.SCOPE_TEI_SEARCH)TODO: SHOULD WE USE THE SCOPE??
-                            .blockingGet()));
-            ouMode = OrganisationUnitMode.DESCENDANTS;
-        } else
-            ouMode = OrganisationUnitMode.SELECTED;
+    @Override
+    public TrackedEntitySearchCollectionRepository getFilteredRepository(SearchParametersModel searchParametersModel) {
 
-        trackedEntityInstanceQuery = trackedEntityInstanceQuery
-                .byOrgUnits().in(orgUnits)
-                .byOrgUnitMode().eq(ouMode);
+        String programUid = searchParametersModel.getSelectedProgram() != null
+                ? searchParametersModel.getSelectedProgram().uid()
+                : null;
+        trackedEntityInstanceQuery = filterPresenter.filteredTrackedEntityInstances(
+                programUid, teiType
+        );
 
-        if (!states.isEmpty())
-            trackedEntityInstanceQuery = trackedEntityInstanceQuery
-                    .byStates().in(states);
+        for (int i = 0; i < searchParametersModel.getQueryData().keySet().size(); i++) {
 
-        List<DatePeriod> periods = FilterManager.getInstance().getPeriodFilters();
+            String dataId = searchParametersModel.getQueryData().keySet().toArray()[i].toString();
+            List<String> dataValues = searchParametersModel.getQueryData().get(dataId);
 
-        if (periods.size() > 0) {
-            queryData.remove(Constants.ENROLLMENT_DATE_UID);
-            trackedEntityInstanceQuery = trackedEntityInstanceQuery.byProgramStartDate().eq(periods.get(0).startDate());
-            trackedEntityInstanceQuery = trackedEntityInstanceQuery.byProgramEndDate().eq(periods.get(0).endDate());
-        } else if (queryData != null && !isEmpty(queryData.get(Constants.ENROLLMENT_DATE_UID))) {
-            try {
-                Date enrollmentDate = DateUtils.uiDateFormat().parse(queryData.get(Constants.ENROLLMENT_DATE_UID));
-                queryData.remove(Constants.ENROLLMENT_DATE_UID);
-                trackedEntityInstanceQuery = trackedEntityInstanceQuery.byProgramStartDate().eq(enrollmentDate);
-                trackedEntityInstanceQuery = trackedEntityInstanceQuery.byProgramEndDate().eq(enrollmentDate);
-                periods.add(DatePeriod.create(enrollmentDate, enrollmentDate));
 
-            } catch (ParseException ex) {
-                Timber.d(ex);
+            boolean isTETypeAttribute = d2.trackedEntityModule().trackedEntityTypeAttributes()
+                    .byTrackedEntityTypeUid().eq(teiType)
+                    .byTrackedEntityAttributeUid().eq(dataId).one().blockingExists();
+
+            if (searchParametersModel.getSelectedProgram() != null || isTETypeAttribute) {
+
+                TrackedEntityAttribute attribute = d2.trackedEntityModule().trackedEntityAttributes().uid(dataId).blockingGet();
+                boolean isUnique = attribute.unique();
+                boolean isOptionSet = (attribute.optionSet() != null);
+                assert dataValues != null;
+                if(!customIntentRepository.attributeHasCustomIntentAndReturnsAListOfValues(dataId, CustomIntentActionTypeModel.SEARCH) && dataValues.size() > 1) {
+                    //Only search with a list of values when the attribute is linked to a custom intent
+                    //that returns a list of values, otherwise the comma was one of the search characters
+                    dataValues = Collections.singletonList(String.join(",", dataValues));
+                }
+                trackedEntityInstanceQuery = getTrackedEntityQuery(dataId, dataValues, isUnique, isOptionSet);
             }
         }
-        DataSource dataSource;
-        for (int i = 0; i < queryData.keySet().size(); i++) {
-            String dataId = queryData.keySet().toArray()[i].toString();
-            String dataValue = queryData.get(dataId);
-            if (dataValue.contains("_os_")) {
-                dataValue = dataValue.split("_os_")[1];
-                trackedEntityInstanceQuery = trackedEntityInstanceQuery.byAttribute(dataId).eq(dataValue);
-            } else
-                trackedEntityInstanceQuery = trackedEntityInstanceQuery.byAttribute(dataId).like(dataValue);
-        }
 
-        if (isOnline && states.isEmpty()) {
-            //TODO: SEARCH OFFLINEFIRST
-            dataSource = trackedEntityInstanceQuery.offlineFirst().getDataSource()
-                    .mapByPage(this::filterDeleted)
-                    .map(tei -> transform(tei, selectedProgram, true));
+        return trackedEntityInstanceQuery;
+    }
+
+    private TrackedEntitySearchCollectionRepository getTrackedEntityQuery(String dataId,
+                                                                          List<String> dataValues,
+                                                                          boolean isUnique,
+                                                                          boolean isOptionSet) {
+        if (dataValues.size() > 1) {
+            // return any tracked entities with attributes that match the the values in the list
+            return trackedEntityInstanceQuery.byFilter(dataId).in(dataValues);
         } else {
-            //TODO: OFFLINE
-            dataSource = trackedEntityInstanceQuery.offlineOnly().getDataSource() //TODO: ASK SDK TO FILTER BY BOTH ENROLLMENT DATE AND EVENT DATES
-                    .mapByPage(list -> filterByState(list, states))
-                    .mapByPage(list -> filterByPeriod(list, periods))
-                    .mapByPage(this::filterDeleted)
-                    .map(tei -> transform(tei, selectedProgram, true));
-        }
-
-        return new LivePagedListBuilder(new DataSource.Factory() {
-            @NonNull
-            @Override
-            public DataSource create() {
-                return dataSource;
+            if (dataValues.size() == 1) {
+                String dataValue = dataValues.get(0);
+                if (isUnique || isOptionSet) {
+                    // If the attribute is unique or an option set, we want an exact match
+                    return trackedEntityInstanceQuery.byFilter(dataId).eq(dataValue);
+                } else if (dataValue.contains(OPTION_SET_REGEX)) {
+                    //legacy code could no longer be needed
+                    dataValue = dataValue.split(OPTION_SET_REGEX)[1];
+                    return trackedEntityInstanceQuery.byFilter(dataId).eq(dataValue);
+                } else
+                    // return tracked entities that contain the data value
+                    return trackedEntityInstanceQuery.byFilter(dataId).like(dataValue);
+            } else {
+                return trackedEntityInstanceQuery;
             }
-        }, 10).build();
+        }
     }
 
     @NonNull
     @Override
-    public Flowable<List<SearchTeiModel>> searchTeiForMap(@Nullable Program selectedProgram,
-                                                          @NonNull String trackedEntityType,
-                                                          @NonNull List<String> orgUnits,
-                                                          @Nonnull List<State> states,
-                                                          @Nullable HashMap<String, String> queryData,
-                                                          boolean isOnline) {
-
-        TrackedEntityInstanceQueryCollectionRepository trackedEntityInstanceQuery = d2.trackedEntityModule().trackedEntityInstanceQuery();
-        if (selectedProgram != null)
-            trackedEntityInstanceQuery = trackedEntityInstanceQuery.byProgram().eq(selectedProgram.uid());
-        else
-            trackedEntityInstanceQuery = trackedEntityInstanceQuery.byTrackedEntityType().eq(trackedEntityType);
-
-        OrganisationUnitMode ouMode;
-        if (orgUnits.isEmpty()) {
-            orgUnits.addAll(
-                    UidsHelper.getUidsList(d2.organisationUnitModule().organisationUnits()
-                            .byRootOrganisationUnit(true)
-                            .byOrganisationUnitScope(OrganisationUnit.Scope.SCOPE_TEI_SEARCH)
-                            .blockingGet()));
-            ouMode = OrganisationUnitMode.DESCENDANTS;
-        } else
-            ouMode = OrganisationUnitMode.SELECTED;
-
-        trackedEntityInstanceQuery = trackedEntityInstanceQuery
-                .byOrgUnits().in(orgUnits)
-                .byOrgUnitMode().eq(ouMode);
-
-        List<DatePeriod> periods = FilterManager.getInstance().getPeriodFilters();
-
-        if (periods.size() > 0) {
-            queryData.remove(Constants.ENROLLMENT_DATE_UID);
-            trackedEntityInstanceQuery = trackedEntityInstanceQuery.byProgramStartDate().eq(periods.get(0).startDate());
-            trackedEntityInstanceQuery = trackedEntityInstanceQuery.byProgramEndDate().eq(periods.get(0).endDate());
-        } else if (queryData != null && !isEmpty(queryData.get(Constants.ENROLLMENT_DATE_UID))) {
-            try {
-                Date enrollmentDate = DateUtils.uiDateFormat().parse(queryData.get(Constants.ENROLLMENT_DATE_UID));
-                queryData.remove(Constants.ENROLLMENT_DATE_UID);
-                trackedEntityInstanceQuery = trackedEntityInstanceQuery.byProgramStartDate().eq(enrollmentDate);
-                trackedEntityInstanceQuery = trackedEntityInstanceQuery.byProgramEndDate().eq(enrollmentDate);
-                periods.add(DatePeriod.create(enrollmentDate, enrollmentDate));
-
-            } catch (ParseException ex) {
-                Timber.d(ex);
-            }
-        }
-
-        for (int i = 0; i < queryData.keySet().size(); i++) {
-            String dataId = queryData.keySet().toArray()[i].toString();
-            String dataValue = queryData.get(dataId);
-            if (dataValue.contains("_os_")) {
-                dataValue = dataValue.split("_os_")[1];
-                trackedEntityInstanceQuery = trackedEntityInstanceQuery.byAttribute(dataId).eq(dataValue);
-            } else
-                trackedEntityInstanceQuery = trackedEntityInstanceQuery.byAttribute(dataId).like(dataValue);
-        }
-
-        if (isOnline && states.isEmpty())
-            return trackedEntityInstanceQuery.offlineFirst().get().toFlowable()
-                    .map(this::filterDeleted)
-                    .flatMapIterable(list -> list)
-                    .map(tei -> transform(tei, selectedProgram, true))
-                    .toList().toFlowable();
-        else
-            return trackedEntityInstanceQuery.offlineOnly().get().toFlowable()
-                    .map(list -> filterByState(list, states))
-                    .map(list -> filterByPeriod(list, periods))
-                    .map(this::filterDeleted)
-                    .flatMapIterable(list -> list)
-                    .map(tei -> transform(tei, selectedProgram, true))
-                    .toList().toFlowable();
-    }
-
-    @NonNull
-    @Override
-    public Observable<Pair<String, String>> saveToEnroll(@NonNull String teiType, @NonNull String orgUnit, @NonNull String programUid, @Nullable String teiUid, HashMap<String, String> queryData, Date enrollmentDate) {
+    public Observable<Pair<String, String>> saveToEnroll(@NonNull String teiType,
+                                                         @NonNull String orgUnit,
+                                                         @NonNull String programUid,
+                                                         @Nullable String teiUid,
+                                                         HashMap<String, List<String>> queryData,
+                                                         @Nullable String fromRelationshipUid) {
 
         Single<String> enrollmentInitial;
         if (teiUid == null)
@@ -317,131 +223,55 @@ public class SearchRepositoryImpl implements SearchRepository {
                                 orgUnit, teiType);
                         return Single.error(new SQLiteConstraintException(message));
                     } else {
+                        if (fromRelationshipUid != null) {
+                            d2.trackedEntityModule().trackedEntityInstanceService().blockingInheritAttributes(fromRelationshipUid, uid, programUid);
+                        }
+                        ValueStore valueStore = new ValueStoreImpl(d2,
+                                uid,
+                                EntryMode.ATTR,
+                                new DhisEnrollmentUtils(d2),
+                                crashReportController,
+                                searchTEIRepository,
+                                resources,
+                                networkStatusProvider,
+                                dispatcherProvider
+                        );
+
                         if (queryData.containsKey(Constants.ENROLLMENT_DATE_UID))
                             queryData.remove(Constants.ENROLLMENT_DATE_UID);
                         for (String key : queryData.keySet()) {
-                            String dataValue = queryData.get(key);
-                            if (dataValue.contains("_os_"))
-                                dataValue = dataValue.split("_os_")[1];
+                            List<String> dataValues = queryData.get(key);
 
-                            boolean isGenerated = d2.trackedEntityModule().trackedEntityAttributes().uid(key).blockingGet().generated();
+                            assert dataValues != null;
+                            String dataValue = !dataValues.isEmpty() ? dataValues.get(0) : null;
+                            assert dataValue != null;
+                            if (dataValue.contains(OPTION_SET_REGEX))
+                                dataValue = dataValue.split(OPTION_SET_REGEX)[1];
 
-                            if (!isGenerated)
-                                d2.trackedEntityModule().trackedEntityAttributeValues().value(key, uid).blockingSet(dataValue);
+                            TrackedEntityAttribute attribute = d2.trackedEntityModule().trackedEntityAttributes().uid(key).blockingGet();
+                            boolean isGenerated = attribute.generated();
+                            boolean hasValidValue = attribute.valueType().getValidator().validate(dataValue).getSucceeded();
+                            if (!isGenerated && hasValidValue) {
+                                valueStore.overrideProgram(programUid);
+                                valueStore.save(key, dataValue).blockingFirst();
+                            }
                         }
                         return Single.just(uid);
                     }
                 }
         ).flatMap(uid ->
                 d2.enrollmentModule().enrollments().add(
-                        EnrollmentCreateProjection.builder()
-                                .trackedEntityInstance(uid)
-                                .program(programUid)
-                                .organisationUnit(orgUnit)
-                                .build())
+                                EnrollmentCreateProjection.builder()
+                                        .trackedEntityInstance(uid)
+                                        .program(programUid)
+                                        .organisationUnit(orgUnit)
+                                        .build())
                         .map(enrollmentUid -> {
-                            boolean displayIncidentDate = d2.programModule().programs().uid(programUid).blockingGet().displayIncidentDate();
-                            d2.enrollmentModule().enrollments().uid(enrollmentUid).setEnrollmentDate(enrollmentDate);
-                            if (displayIncidentDate)
-                                d2.enrollmentModule().enrollments().uid(enrollmentUid).setIncidentDate(new Date());
+                            d2.enrollmentModule().enrollments().uid(enrollmentUid).setEnrollmentDate(dateUtils.getStartOfDay(new Date()));
                             d2.enrollmentModule().enrollments().uid(enrollmentUid).setFollowUp(false);
-                            return Pair.create(enrollmentUid, uid);
+                            return new Pair<>(enrollmentUid, uid);
                         })
         ).toObservable();
-/*
-        return Observable.defer(() -> {
-            TrackedEntityInstance trackedEntityInstance = null;
-            if (teiUid == null) {
-                String generatedUid = codeGenerator.generate();
-                trackedEntityInstance =
-                        TrackedEntityInstance.builder()
-                                .uid(generatedUid)
-                                .created(currentDate)
-                                .lastUpdated(currentDate)
-                                .organisationUnit(orgUnit)
-                                .trackedEntityType(teiType)
-                                .state(State.TO_POST)
-                                .build();
-
-                if (briteDatabase.insert(TrackedEntityInstanceTableInfo.TABLE_INFO.name(),
-                        trackedEntityInstance.toContentValues()) < 0) {
-                    String message = String.format(Locale.US, "Failed to insert new tracked entity " +
-                                    "instance for organisationUnit=[%s] and trackedEntity=[%s]",
-                            orgUnit, teiType);
-                    return Observable.error(new SQLiteConstraintException(message));
-                }
-
-                if (queryData.containsKey(Constants.ENROLLMENT_DATE_UID))
-                    queryData.remove(Constants.ENROLLMENT_DATE_UID);
-                for (String key : queryData.keySet()) {
-                    String dataValue = queryData.get(key);
-                    if (dataValue.contains("_os_"))
-                        dataValue = dataValue.split("_os_")[1];
-
-                    boolean isGenerated = d2.trackedEntityModule().trackedEntityAttributes().uid(key).blockingGet().generated();
-
-                    if (!isGenerated) {
-                        TrackedEntityAttributeValue attributeValueModel =
-                                TrackedEntityAttributeValue.builder()
-                                        .created(currentDate)
-                                        .lastUpdated(currentDate)
-                                        .value(dataValue)
-                                        .trackedEntityAttribute(key)
-                                        .trackedEntityInstance(generatedUid)
-                                        .build();
-                        if (briteDatabase.insert("TrackedEntityAttributeValue",
-                                attributeValueModel.toContentValues()) < 0) {
-                            String message = String.format(Locale.US, "Failed to insert new trackedEntityAttributeValue " +
-                                            "instance for organisationUnit=[%s] and trackedEntity=[%s]",
-                                    orgUnit, teiType);
-                            return Observable.error(new SQLiteConstraintException(message));
-                        }
-                    }
-                }
-
-            } else {
-                ContentValues dataValue = new ContentValues();
-
-                // renderSearchResults time stamp
-                dataValue.put("lastUpdated",
-                        BaseIdentifiableObject.DATE_FORMAT.format(currentDate));
-                dataValue.put("state",
-                        State.TO_POST.toString());
-
-                if (briteDatabase.update(TrackedEntityInstanceTableInfo.TABLE_INFO.name(), dataValue,
-                        "uid = ? ", teiUid) <= 0) {
-                    String message = String.format(Locale.US, "Failed to update tracked entity " +
-                                    "instance for uid=[%s]",
-                            teiUid);
-                    return Observable.error(new SQLiteConstraintException(message));
-                }
-            }
-
-            boolean displayIncidentDate = d2.programModule().programs().uid(programUid).blockingGet().displayIncidentDate();
-
-            Enrollment enrollment = Enrollment.builder()
-                    .uid(codeGenerator.generate())
-                    .created(currentDate)
-                    .lastUpdated(currentDate)
-                    .enrollmentDate(enrollmentDate)
-                    .incidentDate(displayIncidentDate ? new Date() : null)
-                    .program(programUid)
-                    .organisationUnit(orgUnit)
-                    .trackedEntityInstance(teiUid != null ? teiUid : trackedEntityInstance.uid())
-                    .status(EnrollmentStatus.ACTIVE)
-                    .followUp(false)
-                    .state(State.TO_POST)
-                    .build();
-
-            if (briteDatabase.insert(EnrollmentTableInfo.TABLE_INFO.name(), enrollment.toContentValues()) < 0) {
-                String message = String.format(Locale.US, "Failed to insert new enrollment " +
-                        "instance for organisationUnit=[%s] and program=[%s]", orgUnit, programUid);
-                return Observable.error(new SQLiteConstraintException(message));
-            }
-
-
-            return Observable.just(Pair.create(enrollment.uid(), trackedEntityInstance.uid()));
-        });*/
     }
 
     @Override
@@ -455,76 +285,10 @@ public class SearchRepositoryImpl implements SearchRepository {
     }
 
 
-    private void setEnrollmentInfo(SearchTeiModel searchTei) {
-        List<Enrollment> enrollments = d2.enrollmentModule().enrollments().byTrackedEntityInstance().eq(searchTei.getTei().uid()).byStatus().eq(EnrollmentStatus.ACTIVE).blockingGet();
-        for (Enrollment enrollment : enrollments) {
-            if (enrollments.indexOf(enrollment) == 0)
-                searchTei.resetEnrollments();
-            searchTei.addEnrollment(enrollment);
-            searchTei.addEnrollmentInfo(getProgramInfo(enrollment.program()));
-        }
-    }
-
-    private Trio<String, String, String> getProgramInfo(String programUid) {
-        Program program = d2.programModule().programs().byUid().eq(programUid).one().blockingGet();
-        String programColor = program.style() != null && program.style().color() != null ? program.style().color() : "";
-        String programIcon = program.style() != null && program.style().icon() != null ? program.style().icon() : "";
-        return Trio.create(program.displayName(), programColor, programIcon);
-    }
-
-    private void setAttributesInfo(SearchTeiModel searchTei, Program selectedProgram) {
-        if (selectedProgram == null) {
-            String id = searchTei != null && searchTei.getTei() != null && searchTei.getTei().uid() != null ? searchTei.getTei().uid() : "";
-            try (Cursor attributes = briteDatabase.query(PROGRAM_TRACKED_ENTITY_ATTRIBUTES_VALUES_QUERY,
-                    id)) {
-                if (attributes != null) {
-                    attributes.moveToFirst();
-                    for (int i = 0; i < attributes.getCount(); i++) {
-                        if (searchTei != null)
-                            searchTei.addAttributeValue(ValueUtils.transform(briteDatabase, attributes));
-                        attributes.moveToNext();
-                    }
-                }
-            }
-        } else {
-            String teiId = searchTei != null && searchTei.getTei() != null && searchTei.getTei().uid() != null ? searchTei.getTei().uid() : "";
-            String progId = selectedProgram.uid() != null ? selectedProgram.uid() : "";
-            try (Cursor attributes = briteDatabase.query(PROGRAM_TRACKED_ENTITY_ATTRIBUTES_VALUES_PROGRAM_QUERY,
-                    progId,
-                    teiId)) {
-                if (attributes != null) {
-                    attributes.moveToFirst();
-                    for (int i = 0; i < attributes.getCount(); i++) {
-                        if (searchTei != null)
-                            searchTei.addAttributeValue(ValueUtils.transform(briteDatabase, attributes));
-                        attributes.moveToNext();
-                    }
-                }
-            }
-        }
-
-    }
-
-
-    private void setOverdueEvents(@NonNull SearchTeiModel tei, Program selectedProgram) {
-        String teiId = tei.getTei() != null && tei.getTei().uid() != null ? tei.getTei().uid() : "";
-        List<Enrollment> enrollments = d2.enrollmentModule().enrollments().byTrackedEntityInstance().eq(teiId).blockingGet();
-        EventCollectionRepository repo = d2.eventModule().events().byEnrollmentUid().in(UidsHelper.getUidsList(enrollments)).byStatus().eq(EventStatus.SKIPPED);
-        int count;
-
-        if (selectedProgram == null)
-            count = repo.blockingCount();
-        else
-            count = repo.byProgramUid().eq(selectedProgram.uid()).blockingCount();
-
-        if (count > 0)
-            tei.setHasOverdue(true);
-    }
-
-
     @Override
     public String getProgramColor(@NonNull String programUid) {
-        Program program = d2.programModule().programs().byUid().eq(programUid).one().blockingGet();
+        Program program = getProgram(programUid);
+        if (program == null) return "";
         return program.style() != null ?
                 program.style().color() != null ?
                         program.style().color() :
@@ -533,119 +297,199 @@ public class SearchRepositoryImpl implements SearchRepository {
     }
 
     @Override
-    public Observable<List<TrackedEntityAttribute>> trackedEntityTypeAttributes() {
-        return Observable.fromCallable(() -> d2.trackedEntityModule().trackedEntityTypes().withTrackedEntityTypeAttributes().byUid().eq(teiType).one().blockingGet().trackedEntityTypeAttributes())
-                .flatMap(attributes -> {
-                    List<String> uids = new ArrayList<>();
-                    for (TrackedEntityTypeAttribute tetAttribute : attributes) {
-                        if (tetAttribute.searchable())
-                            uids.add(tetAttribute.trackedEntityAttribute().uid());
-                        else if (d2.trackedEntityModule().trackedEntityAttributes().byUid().eq(tetAttribute.trackedEntityAttribute().uid()).one().blockingGet().unique())
-                            uids.add(tetAttribute.trackedEntityAttribute().uid());
-                    }
-                    return Observable.just(d2.trackedEntityModule().trackedEntityAttributes().byUid().in(uids).blockingGet());
-                });
+    public void setCurrentTheme(@Nullable ProgramSpinnerModel selectedProgram) {
+        if (selectedProgram != null) {
+            themeManager.setProgramTheme(selectedProgram.getUid());
+        } else {
+            themeManager.setTrackedEntityTypeTheme(teiType);
+        }
+    }
+
+    @Nullable
+    @Override
+    public List<String> trackedEntityTypeFields() {
+        List<ProgramTrackedEntityAttribute> programTrackedEntityAttributes =
+                d2.programModule().programTrackedEntityAttributes()
+                        .byProgram().eq(currentProgram)
+                        .bySearchable().isTrue()
+                        .blockingGet();
+
+        List<String> attrNames = new ArrayList<>();
+        for (ProgramTrackedEntityAttribute searchAttribute : programTrackedEntityAttributes) {
+            String attrUid = searchAttribute.trackedEntityAttribute().uid();
+            boolean isTrackedEntityTypeAttribute = !d2.trackedEntityModule().trackedEntityTypeAttributes()
+                    .byTrackedEntityTypeUid().eq(teiType)
+                    .byTrackedEntityAttributeUid().eq(attrUid)
+                    .blockingIsEmpty();
+            if (isTrackedEntityTypeAttribute) {
+                TrackedEntityAttribute attr = d2.trackedEntityModule().trackedEntityAttributes()
+                        .uid(attrUid)
+                        .blockingGet();
+                attrNames.add(attr.displayFormName());
+            }
+        }
+        return attrNames;
     }
 
     @Override
+    public boolean filtersApplyOnGlobalSearch() {
+        return FilterManager.getInstance().getTotalFilters() == 0 ||
+                !FilterManager.getInstance().getOrgUnitFilters().isEmpty() ||
+                !FilterManager.getInstance().getStateFilters().isEmpty();
+    }
+
+
+    @Override
     public Observable<TrackedEntityType> getTrackedEntityType(String trackedEntityUid) {
-        return d2.trackedEntityModule().trackedEntityTypes().byUid().eq(trackedEntityUid).one().get().toObservable();
+        return d2.trackedEntityModule().trackedEntityTypes().uid(trackedEntityUid).get().toObservable();
     }
 
-    private List<TrackedEntityInstance> filterByState(List<TrackedEntityInstance> teis, List<State> states) {
-        Iterator<TrackedEntityInstance> iterator = teis.iterator();
-        if(!states.isEmpty()) {
-            while (iterator.hasNext()) {
-                if (!states.contains(iterator.next().state()))
-                    iterator.remove();
-            }
-        }
-        return teis;
+    @Override
+    public TrackedEntityType getTrackedEntityType() {
+        return d2.trackedEntityModule().trackedEntityTypes().uid(teiType).blockingGet();
     }
 
-    private List<TrackedEntityInstance> filterDeleted(List<TrackedEntityInstance> teis) {
-        Iterator<TrackedEntityInstance> iterator = teis.iterator();
-        while (iterator.hasNext()) {
-            TrackedEntityInstance tei = iterator.next();
-            if (tei.deleted() != null && tei.deleted())
-                iterator.remove();
-        }
-        return teis;
+    @Override
+    public Observable<D2Progress> downloadTei(String teiUid) {
+        downloadRepository = d2.trackedEntityModule().trackedEntityInstanceDownloader()
+                .byUid().eq(teiUid)
+                .byProgramUid(currentProgram);
+        return Observable.merge(
+                downloadRepository
+                        .overwrite(true)
+                        .download(),
+                d2.fileResourceModule().fileResourceDownloader().download()
+        );
     }
 
-    private List<TrackedEntityInstance> filterByPeriod(List<TrackedEntityInstance> teis, List<DatePeriod> periods) {
-        Iterator<TrackedEntityInstance> iterator = teis.iterator();
-        if (!periods.isEmpty())
-            while (iterator.hasNext()) {
-                TrackedEntityInstance tei = iterator.next();
-                boolean hasEventsByEventDate = !d2.eventModule().events().byTrackedEntityInstanceUids(Collections.singletonList(tei.uid())).byEventDate().inDatePeriods(periods).blockingIsEmpty();
-                boolean hasEventsByDueDate = !d2.eventModule().events().byTrackedEntityInstanceUids(Collections.singletonList(tei.uid())).byDueDate().inDatePeriods(periods).blockingIsEmpty();
-                if (!hasEventsByDueDate && !hasEventsByEventDate)
-                    iterator.remove();
-
-            }
-
-        return teis;
+    @Override
+    public TeiDownloadResult download(String teiUid, @Nullable String enrollmentUid, @Nullable String reason) {
+        return teiDownloader.download(teiUid, enrollmentUid, reason);
     }
 
-    private SearchTeiModel transform(TrackedEntityInstance tei, @Nullable Program selectedProgram, boolean offlineOnly) {
+    @Override
+    public void setCurrentProgram(String currentProgram) {
+        this.currentProgram = currentProgram;
+    }
 
-        SearchTeiModel searchTei = new SearchTeiModel();
-        if (d2.trackedEntityModule().trackedEntityInstances().byUid().eq(tei.uid()).one().blockingExists()) {
-            TrackedEntityInstance localTei = d2.trackedEntityModule().trackedEntityInstances().byUid().eq(tei.uid()).one().blockingGet();
-            searchTei.setTei(localTei);
-            if (selectedProgram != null && d2.enrollmentModule().enrollments().byTrackedEntityInstance().eq(localTei.uid()).byProgram().eq(selectedProgram.uid()).one().blockingExists()) {
-                searchTei.setCurrentEnrollment(d2.enrollmentModule().enrollments().byTrackedEntityInstance().eq(localTei.uid()).byProgram().eq(selectedProgram.uid()).one().blockingGet());
-                searchTei.setOnline(false);
-            } else if (d2.enrollmentModule().enrollments().byTrackedEntityInstance().eq(localTei.uid()).one().blockingExists())
-                searchTei.setOnline(false);
+    @Override
+    public String currentProgram() {
+        return currentProgram;
+    }
 
-            if (offlineOnly)
-                searchTei.setOnline(!offlineOnly);
-
-            setEnrollmentInfo(searchTei);
-            setAttributesInfo(searchTei, selectedProgram);
-            setOverdueEvents(searchTei, selectedProgram);
-
-            searchTei.setProfilePicture(profilePicturePath(tei, selectedProgram));
-            ObjectStyle os = null;
-            if (d2.trackedEntityModule().trackedEntityTypes().uid(tei.trackedEntityType()).blockingExists())
-                os = d2.trackedEntityModule().trackedEntityTypes().uid(tei.trackedEntityType()).blockingGet().style();
-
-            searchTei.setDefaultTypeIcon(os != null ? os.icon() : null);
-            return searchTei;
+    @Override
+    public List<AnalyticsDhisVisualizationsGroup> getProgramVisualizationGroups(String programUid) {
+        if (charts != null) {
+            return charts.getVisualizationGroups(programUid);
         } else {
-            searchTei.setTei(tei);
-            List<TrackedEntityAttributeValue> attributeModels = new ArrayList<>();
-            if (tei.trackedEntityAttributeValues() != null) {
-                TrackedEntityAttributeValue.Builder attrValueBuilder = TrackedEntityAttributeValue.builder();
-                for (TrackedEntityAttributeValue attrValue : tei.trackedEntityAttributeValues()) {
-                    attrValueBuilder.value(attrValue.value())
-                            .created(attrValue.created())
-                            .lastUpdated(attrValue.lastUpdated())
-                            .trackedEntityAttribute(attrValue.trackedEntityAttribute())
-                            .trackedEntityInstance(tei.uid());
-                    attributeModels.add(attrValueBuilder.build());
-                    if (attrIsProfileImage(attrValue.trackedEntityAttribute()))
-                        searchTei.setProfilePicture(attrValue.trackedEntityAttribute());
-                }
-            }
-            searchTei.setAttributeValues(attributeModels);
-            ObjectStyle os = null;
-            if (d2.trackedEntityModule().trackedEntityTypes().uid(tei.trackedEntityType()).blockingExists())
-                os = d2.trackedEntityModule().trackedEntityTypes().uid(tei.trackedEntityType()).blockingGet().style();
-            searchTei.setDefaultTypeIcon(os != null ? os.icon() : null);
-            return searchTei;
+            return Collections.emptyList();
         }
     }
 
-    private String profilePicturePath(TrackedEntityInstance tei, @Nullable Program selectedProgram) {
-        return ExtensionsKt.profilePicturePath(tei, d2, selectedProgram != null ? selectedProgram.uid() : null);
+    @Override
+    public boolean programStagesHaveCoordinates(String programUid) {
+        return !d2.programModule().programStages()
+                .byProgramUid().eq(programUid)
+                .byFeatureType().notIn(FeatureType.NONE)
+                .blockingIsEmpty();
     }
 
-    private boolean attrIsProfileImage(String attrUid) {
-        return d2.trackedEntityModule().trackedEntityAttributes().uid(attrUid).blockingGet().valueType() == ValueType.IMAGE;
+    @Override
+    public boolean teTypeAttributesHaveCoordinates(String typeId) {
+        List<TrackedEntityTypeAttribute> teAttributes = d2.trackedEntityModule().trackedEntityTypeAttributes()
+                .byTrackedEntityTypeUid().eq(typeId)
+                .blockingGet();
+        List<String> teAttributeUids = new ArrayList<>();
+        for (TrackedEntityTypeAttribute teTypeAttr : teAttributes) {
+            teAttributeUids.add(teTypeAttr.trackedEntityAttribute().uid());
+        }
+
+        return !d2.trackedEntityModule().trackedEntityAttributes()
+                .byUid().in(teAttributeUids)
+                .byValueType().in(ValueType.COORDINATE, ValueType.GEOJSON)
+                .blockingIsEmpty();
     }
 
-    // Private Region End//
+    @Override
+    public boolean programAttributesHaveCoordinates(String programUid) {
+        List<ProgramTrackedEntityAttribute> programAttributes = d2.programModule().programTrackedEntityAttributes()
+                .byProgram().eq(programUid)
+                .blockingGet();
+        List<String> programAttributeUids = new ArrayList<>();
+        for (ProgramTrackedEntityAttribute programAttr : programAttributes) {
+            programAttributeUids.add(programAttr.trackedEntityAttribute().uid());
+        }
+
+        return !d2.trackedEntityModule().trackedEntityAttributes()
+                .byUid().in(programAttributeUids)
+                .byValueType().in(ValueType.COORDINATE, ValueType.GEOJSON)
+                .blockingIsEmpty();
+    }
+
+    @Override
+    public boolean eventsHaveCoordinates(String programUid) {
+        return !d2.eventModule().events()
+                .byDeleted().isFalse()
+                .byProgramUid().eq(programUid)
+                .byGeometryCoordinates().isNotNull()
+                .blockingIsEmpty();
+    }
+
+    @Nullable
+    @Override
+    public Program getProgram(@Nullable String programUid) {
+        if (programUid == null) return null;
+
+        if (!programCache.containsKey(programUid)) {
+            Program program = d2.programModule().programs().uid(programUid).blockingGet();
+            programCache.put(program.uid(), program);
+        }
+        return programCache.get(programUid);
+    }
+
+    @Override
+    public @NotNull Map<String, List<String>> filterQueryForProgram(@NotNull Map<String, List<String>> queryData, @Nullable String programUid) {
+        Map<String, List<String>> filteredQuery = new HashMap<>();
+        for (Map.Entry<String, List<String>> entry : queryData.entrySet()) {
+            String attributeUid = entry.getKey();
+            List<String> values = entry.getValue();
+            if (programUid == null && attributeIsForType(attributeUid) ||
+                    programUid != null && attributeBelongsToProgram(attributeUid, programUid)
+            ) {
+                filteredQuery.put(attributeUid, values);
+            }
+        }
+        return filteredQuery;
+    }
+
+
+    private boolean attributeIsForType(String attributeUid) {
+        return !d2.trackedEntityModule().trackedEntityTypeAttributes()
+                .byTrackedEntityTypeUid().eq(teiType)
+                .byTrackedEntityAttributeUid().eq(attributeUid)
+                .blockingIsEmpty();
+    }
+
+    private boolean attributeBelongsToProgram(String attributeUid, String programUid) {
+        return !d2.programModule().programTrackedEntityAttributes()
+                .byProgram().eq(programUid)
+                .byTrackedEntityAttribute().eq(attributeUid)
+                .bySearchable().isTrue()
+                .blockingIsEmpty();
+    }
+
+    @Override
+    public boolean canCreateInProgramWithoutSearch() {
+        if (currentProgram == null) {
+            return false;
+        } else {
+            ProgramConfigurationSetting programConfiguration = d2.settingModule().appearanceSettings().getProgramConfigurationByUid(currentProgram);
+            return programConfiguration != null && Boolean.TRUE.equals(programConfiguration.optionalSearch());
+        }
+    }
+
+    private static final String OPTION_SET_REGEX = "_os_";
+
 }
+
+

@@ -28,92 +28,202 @@
 
 package org.dhis2.usescases.programstageselection
 
-import com.nhaarman.mockitokotlin2.doAnswer
-import com.nhaarman.mockitokotlin2.doReturn
-import com.nhaarman.mockitokotlin2.mock
-import com.nhaarman.mockitokotlin2.verify
-import com.nhaarman.mockitokotlin2.whenever
+import androidx.compose.ui.graphics.Color
 import io.reactivex.Flowable
-import java.lang.Exception
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.runTest
+import org.dhis2.commons.resources.D2ErrorUtils
+import org.dhis2.commons.resources.MetadataIconProvider
+import org.dhis2.commons.viewmodel.DispatcherProvider
 import org.dhis2.data.schedulers.TrampolineSchedulerProvider
+import org.dhis2.form.data.RulesUtilsProvider
+import org.dhis2.form.model.EventMode
+import org.dhis2.mobile.commons.model.MetadataIconData
+import org.dhis2.tracker.events.CreateEventUseCase
+import org.dhis2.usescases.programStageSelection.ProgramStageData
 import org.dhis2.usescases.programStageSelection.ProgramStageSelectionPresenter
 import org.dhis2.usescases.programStageSelection.ProgramStageSelectionRepository
 import org.dhis2.usescases.programStageSelection.ProgramStageSelectionView
-import org.dhis2.utils.Result
-import org.dhis2.utils.RulesUtilsProvider
 import org.hisp.dhis.android.core.common.Access
 import org.hisp.dhis.android.core.common.DataAccess
+import org.hisp.dhis.android.core.common.ObjectStyle
+import org.hisp.dhis.android.core.maintenance.D2Error
+import org.hisp.dhis.android.core.maintenance.D2ErrorCode
 import org.hisp.dhis.android.core.period.PeriodType
+import org.hisp.dhis.android.core.program.ProgramRuleActionType
 import org.hisp.dhis.android.core.program.ProgramStage
-import org.hisp.dhis.rules.models.RuleActionHideProgramStage
+import org.hisp.dhis.rules.models.RuleAction
 import org.hisp.dhis.rules.models.RuleEffect
 import org.junit.Assert
 import org.junit.Before
 import org.junit.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoMoreInteractions
+import org.mockito.kotlin.whenever
 
 class ProgramStageSelectionPresenterTest {
-
     private lateinit var presenter: ProgramStageSelectionPresenter
 
     private val view: ProgramStageSelectionView = mock()
     private val repository: ProgramStageSelectionRepository = mock()
     private val rulesUtils: RulesUtilsProvider = mock()
     private val scheduler = TrampolineSchedulerProvider()
+    private val metadataIconProvider: MetadataIconProvider =
+        mock {
+            on { invoke(style = any<ObjectStyle>(), anyOrNull<Color>()) } doReturn MetadataIconData.defaultIcon()
+        }
+    private val dispatcherProvider: DispatcherProvider =
+        mock {
+            on { io() } doReturn Dispatchers.Unconfined
+        }
+    private val createEventUseCase: CreateEventUseCase = mock()
+    private val d2ErrorUtils: D2ErrorUtils = mock()
 
     @Before
     fun setUp() {
-        presenter = ProgramStageSelectionPresenter(view, repository, rulesUtils, scheduler)
+        presenter =
+            ProgramStageSelectionPresenter(
+                view,
+                repository,
+                rulesUtils,
+                metadataIconProvider,
+                scheduler,
+                dispatcherProvider,
+                createEventUseCase,
+                d2ErrorUtils,
+            )
     }
 
     @Test
     fun `Should set programStages`() {
-        val programId = "programId"
-        val enrollmentUid = "programUid"
-        val programStages = listOf(ProgramStage.builder().uid("programStage").build())
-        val calcResult = Result.success(
+        val programStages =
             listOf(
-                RuleEffect.create(
-                    RuleActionHideProgramStage.create("programStage")
-                )
+                ProgramStage.builder().uid("programStage1").build(),
+                ProgramStage.builder().uid("programStage2").build(),
             )
-        )
+        val programStageData =
+            listOf(
+                ProgramStageData(
+                    ProgramStage.builder().uid("programStage1").build(),
+                    MetadataIconData.defaultIcon(),
+                ),
+                ProgramStageData(
+                    ProgramStage.builder().uid("programStage2").build(),
+                    MetadataIconData.defaultIcon(),
+                ),
+            )
+        val calcResult =
+            Result.success(
+                listOf(
+                    RuleEffect(
+                        "ruleUid",
+                        RuleAction(
+                            data = null,
+                            type = ProgramRuleActionType.HIDEPROGRAMSTAGE.name,
+                            values =
+                                mutableMapOf(
+                                    Pair("programStage", "programStage"),
+                                ),
+                        ),
+                    ),
+                ),
+            )
 
         whenever(
-            repository.enrollmentProgramStages(
-                programId,
-                enrollmentUid
-            )
+            repository.enrollmentProgramStages(),
         ) doReturn Flowable.just(programStages)
         whenever(repository.calculate()) doReturn Flowable.just(calcResult)
         whenever(
             rulesUtils.applyRuleEffects(
                 programStages.associateBy({ it.uid() }, { it }).toMutableMap(),
-                calcResult
-            )
+                Result.success(calcResult.getOrDefault(emptyList())),
+            ),
         ) doAnswer { null }
 
-        presenter.getProgramStages(programId, enrollmentUid)
+        presenter.programStages()
 
-        verify(view).setData(programStages)
+        verify(view).setData(programStageData)
+    }
+
+    @Test
+    fun `Should go to programStage when there is only one`() {
+        val programStage =
+            ProgramStage
+                .builder()
+                .uid("programStage")
+                .repeatable(true)
+                .periodType(PeriodType.Daily)
+                .build()
+        val programStages = listOf(programStage)
+        val calcResult =
+            Result.success(
+                listOf(
+                    RuleEffect(
+                        ruleId = "ruleUid",
+                        ruleAction =
+                            RuleAction(
+                                data = null,
+                                type = ProgramRuleActionType.HIDEPROGRAMSTAGE.name,
+                                values =
+                                    mutableMapOf(
+                                        Pair("programStage", "programStage"),
+                                    ),
+                            ),
+                    ),
+                ),
+            )
+
+        whenever(
+            repository.enrollmentProgramStages(),
+        ) doReturn Flowable.just(programStages)
+        whenever(repository.calculate()) doReturn Flowable.just(calcResult)
+        whenever(
+            rulesUtils.applyRuleEffects(
+                programStages.associateBy({ it.uid() }, { it }).toMutableMap(),
+                kotlin.Result.success(calcResult.getOrDefault(emptyList())),
+            ),
+        ) doAnswer { null }
+
+        presenter.programStages()
+
+        verify(view).setResult(
+            programStage.uid(),
+            programStage.repeatable() == true,
+            programStage.periodType(),
+        )
     }
 
     @Test
     fun `Should hide programStage when app`() {
         val programStages: MutableList<ProgramStage> =
             mutableListOf(ProgramStage.builder().uid("programStage").build())
-        val calcResult = Result.success(
-            listOf(
-                RuleEffect.create(
-                    RuleActionHideProgramStage.create("programStage")
-                )
+        val calcResult =
+            Result.success(
+                listOf(
+                    RuleEffect(
+                        "ruleUid",
+                        RuleAction(
+                            data = null,
+                            type = ProgramRuleActionType.HIDEPROGRAMSTAGE.name,
+                            values =
+                                mutableMapOf(
+                                    Pair("programStage", "programStage"),
+                                ),
+                        ),
+                    ),
+                ),
             )
-        )
 
         whenever(
             rulesUtils.applyRuleEffects(
                 programStages.associateBy({ it.uid() }, { it }).toMutableMap(),
-                calcResult
-            )
+                kotlin.Result.success(calcResult.getOrDefault(emptyList())),
+            ),
         ) doAnswer {
             it.getArgument<MutableMap<String, ProgramStage>>(0).remove("programStage")
             null
@@ -126,46 +236,12 @@ class ProgramStageSelectionPresenterTest {
     fun `Should do nothing when rule effect has error`() {
         val programStages: MutableList<ProgramStage> =
             mutableListOf(ProgramStage.builder().uid("programStage").build())
-        val calcResult: Result<RuleEffect> = Result.failure(
-            Exception("error")
-        ) as Result<RuleEffect>
+        val calcResult: Result<List<RuleEffect>> = Result.failure(Exception("error"))
 
         Assert.assertEquals(
             presenter.applyEffects(programStages, calcResult),
-            programStages
+            programStages,
         )
-    }
-
-    @Test
-    fun `Should set program stage when it is clicked`() {
-        val programStage = ProgramStage.builder()
-            .uid("programStage")
-            .repeatable(false)
-            .periodType(PeriodType.Monthly)
-            .access(Access.create(true, true, DataAccess.create(true, true)))
-            .build()
-
-        presenter.onProgramStageClick(programStage)
-
-        verify(view).setResult(
-            programStage.uid(),
-            programStage.repeatable(),
-            programStage.periodType()
-        )
-    }
-
-    @Test
-    fun `Should display message when it is clicked with no access`() {
-        val programStage = ProgramStage.builder()
-            .uid("programStage")
-            .repeatable(false)
-            .periodType(PeriodType.Monthly)
-            .access(Access.create(true, true, DataAccess.create(true, false)))
-            .build()
-
-        presenter.onProgramStageClick(programStage)
-
-        verify(view).displayMessage(null)
     }
 
     @Test
@@ -177,7 +253,7 @@ class ProgramStageSelectionPresenterTest {
 
     @Test
     fun `Should dispose of all disposables`() {
-        presenter.onDetach()
+        presenter.onDettach()
 
         val disposableSize = presenter.compositeDisposable.size()
 
@@ -192,4 +268,122 @@ class ProgramStageSelectionPresenterTest {
 
         verify(view).displayMessage(message)
     }
+
+    @Test
+    fun `Should set result when clicking on a ProgramStage`() {
+        val programStage =
+            ProgramStage
+                .builder()
+                .uid("programStage")
+                .access(
+                    Access.builder().data(DataAccess.builder().write(true).build()).build(),
+                ).build()
+
+        presenter.onProgramStageClick(programStage)
+
+        verify(view).setResult("programStage", false, null)
+    }
+
+    @Test
+    fun `Should display permission message when clicking on a ProgramStage without access`() {
+        val programStage =
+            ProgramStage
+                .builder()
+                .uid("programStage")
+                .access(
+                    Access.builder().data(DataAccess.builder().write(false).build()).build(),
+                ).build()
+
+        presenter.onProgramStageClick(programStage)
+
+        verify(view).displayMessage(null)
+    }
+
+    @Test
+    fun `Should return the standard interval`() {
+        val interval = 3
+        whenever(repository.getStage("programUid")) doReturn mock()
+        whenever(repository.getStage("programUid")?.standardInterval()) doReturn interval
+
+        val result = presenter.getStandardInterval("programUid")
+
+        assert(interval == result)
+    }
+
+    @Test
+    fun `Should return 0 if the standard interval is not configured`() {
+        val interval = null
+        whenever(repository.getStage("programUid")) doReturn mock()
+        whenever(repository.getStage("programUid")?.standardInterval()) doReturn interval
+
+        val result = presenter.getStandardInterval("programUid")
+
+        assert(result == 0)
+    }
+
+    @Test
+    fun `onOrgUnitForNewEventSelected success`() =
+        runTest {
+            val programUid = "programUid"
+            val orgUnitUid = "orgUnitUid"
+            val programStageUid = "programStageUid"
+            val enrollmentUid = "enrollmentUid"
+            val eventUid = "eventUid"
+
+            whenever(
+                createEventUseCase.invoke(
+                    programUid,
+                    orgUnitUid,
+                    programStageUid,
+                    enrollmentUid,
+                ),
+            ) doReturn (kotlin.Result.success(eventUid))
+
+            presenter.onOrgUnitForNewEventSelected(
+                programStageUid,
+                programUid,
+                orgUnitUid,
+                enrollmentUid,
+            )
+
+            verify(view).goToEventDetails(eventUid, EventMode.NEW, programUid)
+            verifyNoMoreInteractions(view)
+        }
+
+    @Test
+    fun `onOrgUnitForNewEventSelected failure`() =
+        runTest {
+            val programUid = "programUid"
+            val orgUnitUid = "orgUnitUid"
+            val programStageUid = "programStageUid"
+            val enrollmentUid = "enrollmentUid"
+            val errorMessage = "Error message"
+            val d2Error =
+                D2Error
+                    .builder()
+                    .errorCode(D2ErrorCode.UNEXPECTED)
+                    .errorDescription(errorMessage)
+                    .build()
+
+            whenever(
+                createEventUseCase.invoke(
+                    programUid,
+                    orgUnitUid,
+                    programStageUid,
+                    enrollmentUid,
+                ),
+            ) doReturn (kotlin.Result.failure(d2Error))
+
+            whenever(d2ErrorUtils.getErrorMessage(d2Error)) doReturn (errorMessage)
+
+            presenter.onOrgUnitForNewEventSelected(
+                programStageUid,
+                programUid,
+                orgUnitUid,
+                enrollmentUid,
+            )
+
+            verify(view).displayMessage(errorMessage)
+            verifyNoMoreInteractions(view)
+        }
 }

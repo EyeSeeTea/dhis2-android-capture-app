@@ -28,76 +28,73 @@
 
 package org.dhis2.usescases.datasets.datasetDetail
 
-import com.nhaarman.mockitokotlin2.any
-import com.nhaarman.mockitokotlin2.doReturn
-import com.nhaarman.mockitokotlin2.mock
-import com.nhaarman.mockitokotlin2.verify
-import com.nhaarman.mockitokotlin2.whenever
 import io.reactivex.Flowable
-import io.reactivex.Single
 import io.reactivex.processors.BehaviorProcessor
 import io.reactivex.processors.FlowableProcessor
 import io.reactivex.processors.PublishProcessor
 import io.reactivex.schedulers.TestScheduler
+import org.dhis2.commons.filters.DisableHomeFiltersFromSettingsApp
+import org.dhis2.commons.filters.FilterManager
+import org.dhis2.commons.filters.FilterManager.PeriodRequest
+import org.dhis2.commons.filters.Filters
+import org.dhis2.commons.filters.data.FilterRepository
+import org.dhis2.commons.matomo.MatomoAnalyticsController
 import org.dhis2.data.schedulers.TestSchedulerProvider
-import org.dhis2.data.tuples.Pair
-import org.dhis2.utils.filters.FilterManager
-import org.dhis2.utils.filters.FilterManager.PeriodRequest
 import org.hisp.dhis.android.core.category.CategoryCombo
 import org.hisp.dhis.android.core.category.CategoryOptionCombo
-import org.hisp.dhis.android.core.common.State
 import org.junit.Before
 import org.junit.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
 class DataSetDetailPresenterTest {
-
     private lateinit var presenter: DataSetDetailPresenter
 
     private val view: DataSetDetailView = mock()
     private val repository: DataSetDetailRepository = mock()
     private val scheduler = TestSchedulerProvider(TestScheduler())
     private val filterManager: FilterManager = mock()
+    private val filterRepository: FilterRepository = mock()
+    private val disableHomeFilters: DisableHomeFiltersFromSettingsApp = mock()
+    private val matomoAnalyticsController: MatomoAnalyticsController = mock()
 
     @Before
     fun setUp() {
-        presenter = DataSetDetailPresenter(view, repository, scheduler, filterManager)
+        presenter =
+            DataSetDetailPresenter(
+                view,
+                repository,
+                scheduler,
+                filterManager,
+                filterRepository,
+                disableHomeFilters,
+                matomoAnalyticsController,
+            )
     }
 
     @Test
-    fun `Should get the list of dataset`() {
+    fun `Should init filters`() {
         val filterProcessor: FlowableProcessor<FilterManager> = PublishProcessor.create()
-        val periodRequest: FlowableProcessor<PeriodRequest> = BehaviorProcessor.create()
+        val periodRequest: FlowableProcessor<kotlin.Pair<PeriodRequest, Filters?>> =
+            BehaviorProcessor.create()
         val filterManagerFlowable = Flowable.just(filterManager).startWith(filterProcessor)
-        val dataSets = listOf(dummyDataSet(), dummyDataSet(), dummyDataSet())
-        val catOptionComboPair = Pair.create(dummyCategoryCombo(), dummyListCatOptionCombo())
+        val catOptionComboPair = Pair(dummyCategoryCombo(), dummyListCatOptionCombo())
 
         whenever(filterManager.asFlowable()) doReturn filterManagerFlowable
         whenever(filterManager.ouTreeFlowable()) doReturn Flowable.just(true)
-        whenever(
-            repository.dataSetGroups(any(), any(), any(), any())
-        ) doReturn Flowable.just(dataSets)
         whenever(filterManager.periodRequest) doReturn periodRequest
-        whenever(repository.catOptionCombos()) doReturn Single.just(catOptionComboPair)
-        whenever(repository.canWriteAny()) doReturn Flowable.just(true)
         filterProcessor.onNext(filterManager)
-        periodRequest.onNext(PeriodRequest.FROM_TO)
+        periodRequest.onNext(Pair(PeriodRequest.FROM_TO, null))
 
         presenter.init()
         scheduler.io().triggerActions()
 
         verify(view).openOrgUnitTreeSelector()
-        verify(view).setData(dataSets)
         verify(view).updateFilters(any())
-        verify(view).showPeriodRequest(periodRequest.blockingFirst())
-        verify(view).setCatOptionComboFilter(catOptionComboPair)
-        verify(view).setWritePermission(true)
-    }
-
-    @Test
-    fun `Should navigate to activity to add a new DataSer`() {
-        presenter.addDataSet()
-
-        verify(view).startNewDataSet()
+        verify(view).showPeriodRequest(periodRequest.blockingFirst().first)
     }
 
     @Test
@@ -105,15 +102,6 @@ class DataSetDetailPresenterTest {
         presenter.onBackClick()
 
         verify(view).back()
-    }
-
-    @Test
-    fun `Should open a dataSet`() {
-        val dataSet = dummyDataSet()
-
-        presenter.openDataSet(dataSet)
-
-        verify(view).openDataSet(dataSet)
     }
 
     @Test
@@ -152,22 +140,6 @@ class DataSetDetailPresenterTest {
     }
 
     @Test
-    fun `Should show sync dialog`() {
-        val dataSet = dummyDataSet()
-
-        presenter.onSyncIconClick(dataSet)
-
-        verify(view).showSyncDialog(dataSet)
-    }
-
-    @Test
-    fun `Should publish filter data`() {
-        presenter.updateFilters()
-
-        verify(filterManager).publishData()
-    }
-
-    @Test
     fun `Should clear all filters when reset filter button is clicked`() {
         presenter.clearFilterClick()
 
@@ -175,20 +147,7 @@ class DataSetDetailPresenterTest {
         verify(view).clearFilters()
     }
 
-    private fun dummyDataSet() = DataSetDetailModel.create(
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        State.SYNCED,
-        ""
-    )
-
     private fun dummyCategoryCombo() = CategoryCombo.builder().uid("uid").build()
 
-    private fun dummyListCatOptionCombo(): List<CategoryOptionCombo> {
-        return listOf(CategoryOptionCombo.builder().uid("uid").build())
-    }
+    private fun dummyListCatOptionCombo(): List<CategoryOptionCombo> = listOf(CategoryOptionCombo.builder().uid("uid").build())
 }

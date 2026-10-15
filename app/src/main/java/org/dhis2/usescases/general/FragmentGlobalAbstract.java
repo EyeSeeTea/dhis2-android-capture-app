@@ -1,6 +1,5 @@
 package org.dhis2.usescases.general;
 
-import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -9,28 +8,19 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
 import androidx.core.app.ActivityOptionsCompat;
-import androidx.fragment.app.Fragment;
 
-import com.google.gson.Gson;
-import com.google.gson.reflect.TypeToken;
-
-import org.dhis2.utils.granularsync.SyncStatusDialog;
-import org.dhis2.utils.Constants;
+import org.dhis2.commons.locationprovider.LocationProvider;
 import org.dhis2.utils.OnDialogClickListener;
 import org.dhis2.utils.analytics.AnalyticsHelper;
+import org.dhis2.utils.granularsync.SyncStatusDialog;
 
-import java.lang.reflect.Type;
-import java.util.List;
+import javax.inject.Inject;
 
-import static android.content.Context.MODE_PRIVATE;
+public abstract class FragmentGlobalAbstract extends SessionManagerFragment implements AbstractActivityContracts.View {
 
-/**
- * QUADRAM. Created by ppajuelo on 18/10/2017.
- */
-
-public abstract class FragmentGlobalAbstract extends Fragment implements AbstractActivityContracts.View {
+    @Inject
+    public LocationProvider locationProvider;
 
     //region lifecycle
 
@@ -38,7 +28,6 @@ public abstract class FragmentGlobalAbstract extends Fragment implements Abstrac
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         return super.onCreateView(inflater, container, savedInstanceState);
-
     }
 
     //endregion
@@ -74,8 +63,8 @@ public abstract class FragmentGlobalAbstract extends Fragment implements Abstrac
     }
 
     @Override
-    public AlertDialog showInfoDialog(String title, String message, String possitiveButtonText, String negativeButtonText, OnDialogClickListener clickListener) {
-        return getAbstractActivity().showInfoDialog(title, message, possitiveButtonText, negativeButtonText, clickListener);
+    public void showInfoDialog(String title, String message, String possitiveButtonText, String negativeButtonText, OnDialogClickListener clickListener) {
+        getAbstractActivity().showInfoDialog(title, message, possitiveButtonText, negativeButtonText, clickListener);
     }
 
     @Override
@@ -84,8 +73,8 @@ public abstract class FragmentGlobalAbstract extends Fragment implements Abstrac
     }
 
     @Override
-    public AlertDialog showInfoDialog(String title, String message, OnDialogClickListener clickListener) {
-        return getAbstractActivity().showInfoDialog(title, message, clickListener);
+    public void showInfoDialog(String title, String message, OnDialogClickListener clickListener) {
+        getAbstractActivity().showInfoDialog(title, message, clickListener);
     }
 
     @Override
@@ -102,11 +91,6 @@ public abstract class FragmentGlobalAbstract extends Fragment implements Abstrac
     }
 
     @Override
-    public SharedPreferences getSharedPreferences() {
-        return getAbstractActivity().getSharedPreferences();
-    }
-
-    @Override
     public void showToast(String message) {
         Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
     }
@@ -119,5 +103,13 @@ public abstract class FragmentGlobalAbstract extends Fragment implements Abstrac
     @Override
     public AnalyticsHelper analyticsHelper() {
         return getAbstractActivity().analyticsHelper();
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        if (locationProvider != null) {
+            locationProvider.stopLocationUpdates();
+        }
     }
 }

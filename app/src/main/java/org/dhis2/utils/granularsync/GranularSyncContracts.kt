@@ -25,33 +25,13 @@
 
 package org.dhis2.utils.granularsync
 
-import androidx.lifecycle.LiveData
-import androidx.work.WorkInfo
-import org.dhis2.usescases.general.AbstractActivityContracts
-import org.dhis2.usescases.sms.SmsSendingService
-import org.hisp.dhis.android.core.common.State
-import org.hisp.dhis.android.core.imports.TrackerImportConflict
-
 class GranularSyncContracts {
-
     interface View {
-        fun showTitle(displayName: String)
-        fun closeDialog()
-        fun setState(state: State)
-        fun prepareConflictAdapter(conflicts: MutableList<TrackerImportConflict>)
-    }
+        fun checkSmsPermission(): Boolean
 
-    interface Presenter : AbstractActivityContracts.Presenter {
-        fun isSMSEnabled(): Boolean
-        fun configure(view: View)
-        fun initGranularSync(): LiveData<MutableList<WorkInfo>>
-        fun initSMSSync(): LiveData<List<SmsSendingService.SendingStatus>>
-        fun reportState(state: SmsSendingService.State, sent: Int, total: Int)
-        fun reportError(throwable: Throwable)
-        fun sendSMS()
-    }
-
-    interface OnDismissListener {
-        fun onDismiss(hasChanged: Boolean)
+        fun openSmsApp(
+            message: String,
+            smsToNumber: String,
+        )
     }
 }

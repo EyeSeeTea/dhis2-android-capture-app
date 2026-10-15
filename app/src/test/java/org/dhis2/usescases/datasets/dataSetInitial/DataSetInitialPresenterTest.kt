@@ -1,60 +1,30 @@
-/*
-* Copyright (c) 2004-2019, University of Oslo
-* All rights reserved.
-*
-* Redistribution and use in source and binary forms, with or without
-* modification, are permitted provided that the following conditions are met:
-* Redistributions of source code must retain the above copyright notice, this
-* list of conditions and the following disclaimer.
-*
-* Redistributions in binary form must reproduce the above copyright notice,
-* this list of conditions and the following disclaimer in the documentation
-* and/or other materials provided with the distribution.
-* Neither the name of the HISP project nor the names of its contributors may
-* be used to endorse or promote products derived from this software without
-* specific prior written permission.
-*
-* THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-* ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-* WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-* DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
-* ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
-* (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
-* LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
-* ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-* (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
-* SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-*/
-
 package org.dhis2.usescases.datasets.dataSetInitial
 
-import com.nhaarman.mockitokotlin2.doReturn
-import com.nhaarman.mockitokotlin2.mock
-import com.nhaarman.mockitokotlin2.times
-import com.nhaarman.mockitokotlin2.verify
-import com.nhaarman.mockitokotlin2.verifyNoMoreInteractions
-import com.nhaarman.mockitokotlin2.whenever
 import io.reactivex.Flowable
 import io.reactivex.Observable
-import java.util.Date
 import org.dhis2.data.schedulers.TrampolineSchedulerProvider
+import org.dhis2.usescases.datasets.datasetInitial.DataSetInitialContract
 import org.dhis2.usescases.datasets.datasetInitial.DataSetInitialModel
 import org.dhis2.usescases.datasets.datasetInitial.DataSetInitialPresenter
 import org.dhis2.usescases.datasets.datasetInitial.DataSetInitialRepository
-import org.dhis2.usescases.datasets.datasetInitial.DataSetInitialView
-import org.dhis2.usescases.datasets.datasetInitial.DateRangeInputPeriodModel
 import org.hisp.dhis.android.core.category.CategoryOption
 import org.hisp.dhis.android.core.organisationunit.OrganisationUnit
 import org.hisp.dhis.android.core.period.PeriodType
 import org.junit.Assert
 import org.junit.Before
 import org.junit.Test
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoMoreInteractions
+import org.mockito.kotlin.whenever
+import java.util.Date
 
 class DataSetInitialPresenterTest {
-
     private lateinit var presenter: DataSetInitialPresenter
 
-    private val view: DataSetInitialView = mock()
+    private val view: DataSetInitialContract.View = mock()
     private val repository: DataSetInitialRepository = mock()
     private val scheduler = TrampolineSchedulerProvider()
 
@@ -63,15 +33,16 @@ class DataSetInitialPresenterTest {
         presenter = DataSetInitialPresenter(view, repository, scheduler)
     }
 
-    private fun dummyDataSetInitial() = DataSetInitialModel.create(
-        "name",
-        "desc",
-        "catComboUid",
-        "catCombo",
-        PeriodType.Daily,
-        mutableListOf(),
-        0
-    )
+    private fun dummyDataSetInitial() =
+        DataSetInitialModel(
+            "name",
+            "desc",
+            "catComboUid",
+            "catCombo",
+            PeriodType.Daily,
+            mutableListOf(),
+            0,
+        )
 
     @Test
     fun `Should set OrgUnit and data`() {
@@ -89,10 +60,11 @@ class DataSetInitialPresenterTest {
 
     @Test
     fun `Should not set OrgUnits when size is bigger than 1`() {
-        val orgUnits = listOf(
-            OrganisationUnit.builder().uid("orgUnitUid").build(),
-            OrganisationUnit.builder().uid("orgUnitUid2").build()
-        )
+        val orgUnits =
+            listOf(
+                OrganisationUnit.builder().uid("orgUnitUid").build(),
+                OrganisationUnit.builder().uid("orgUnitUid2").build(),
+            )
         val dataSet = dummyDataSetInitial()
 
         whenever(repository.orgUnits()) doReturn Observable.just(orgUnits)
@@ -137,22 +109,10 @@ class DataSetInitialPresenterTest {
     @Test
     fun `Should show periodSelector when field is clicked`() {
         val periodType = PeriodType.Monthly
-        val periods = listOf(
-            DateRangeInputPeriodModel.create(
-                "dataSet",
-                "period",
-                Date(),
-                Date(),
-                Date(),
-                Date()
-            )
-        )
 
-        whenever(repository.dataInputPeriod) doReturn Flowable.just(periods)
+        presenter.onReportPeriodClick(periodType)
 
-        presenter.onReportPeriodClick(PeriodType.Monthly)
-
-        verify(view).showPeriodSelector(periodType, periods, 0)
+        verify(view).showPeriodSelector(periodType, 0)
     }
 
     @Test
@@ -177,20 +137,20 @@ class DataSetInitialPresenterTest {
         whenever(repository.orgUnits()) doReturn Observable.just(listOf())
         whenever(repository.dataSet()) doReturn Observable.just(dummyDataSetInitial())
 
-        whenever(view.getSelectedCatOptions()) doReturn listOf("catOption")
+        whenever(view.selectedCatOptions) doReturn listOf("catOption")
         whenever(view.selectedPeriod) doReturn Date()
 
         whenever(
             repository.getCategoryOptionCombo(
-                view.getSelectedCatOptions(),
-                catCombo
-            )
+                view.selectedCatOptions,
+                catCombo,
+            ),
         ) doReturn Flowable.just(catOptionCombo)
         whenever(
             repository.getPeriodId(
                 periodType,
-                view.selectedPeriod
-            )
+                view.selectedPeriod,
+            ),
         ) doReturn Flowable.just(periodId)
 
         presenter.init()

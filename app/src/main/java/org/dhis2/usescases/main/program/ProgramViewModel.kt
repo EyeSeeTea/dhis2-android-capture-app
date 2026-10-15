@@ -1,99 +1,146 @@
 package org.dhis2.usescases.main.program
 
-import androidx.databinding.BaseObservable
-import com.google.auto.value.AutoValue
-import java.io.Serializable
-import org.hisp.dhis.android.core.common.State
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.reactivex.disposables.CompositeDisposable
+import io.reactivex.processors.PublishProcessor
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import org.dhis2.commons.featureconfig.data.FeatureConfigRepository
+import org.dhis2.commons.featureconfig.model.Feature
+import org.dhis2.commons.featureconfig.model.FeatureOptions
+import org.dhis2.commons.filters.FilterManager
+import org.dhis2.commons.matomo.Actions.Companion.SYNC_BTN
+import org.dhis2.commons.matomo.Categories.Companion.HOME
+import org.dhis2.commons.matomo.Labels.Companion.CLICK_ON
+import org.dhis2.commons.matomo.MatomoAnalyticsController
+import org.dhis2.commons.schedulers.SchedulerProvider
+import org.dhis2.commons.viewmodel.DispatcherProvider
+import org.dhis2.mobile.sync.domain.SyncStatusController
+import org.koin.core.component.KoinComponent
+import timber.log.Timber
+import java.util.concurrent.TimeUnit
 
-@AutoValue
-abstract class ProgramViewModel : BaseObservable(), Serializable {
+class ProgramViewModel internal constructor(
+    private val view: ProgramView,
+    private val programRepository: ProgramRepository,
+    private val featureConfigRepository: FeatureConfigRepository,
+    private val dispatchers: DispatcherProvider,
+    private val matomoAnalyticsController: MatomoAnalyticsController,
+    private val filterManager: FilterManager,
+    private val syncStatusController: SyncStatusController,
+    private val schedulerProvider: SchedulerProvider,
+) : ViewModel(),
+    KoinComponent {
+    private val _programs = MutableLiveData<List<ProgramUiModel>>()
+    val programs: LiveData<List<ProgramUiModel>> = _programs
+    private val refreshData = PublishProcessor.create<Unit>()
+    var disposable: CompositeDisposable = CompositeDisposable()
 
-    val state: State
-        get() = State.valueOf(state())
+    fun init() {
+        programRepository.clearCache()
+        fetchPrograms()
+        initFilters()
+    }
 
-    abstract fun id(): String
+    private fun initFilters() {
+        val applyFilter = PublishProcessor.create<FilterManager>()
+        disposable.add(
+            applyFilter
+                .switchMap {
+                    refreshData
+                        .debounce(
+                            500,
+                            TimeUnit.MILLISECONDS,
+                            schedulerProvider.io(),
+                        ).startWith(Unit)
+                        .switchMap {
+                            programRepository.homeItems(
+                                syncStatusController.observeDownloadProcess().value,
+                            )
+                        }
+                }.subscribeOn(schedulerProvider.io())
+                .observeOn(schedulerProvider.ui())
+                .subscribe(
+                    { programs ->
+                        _programs.postValue(programs)
+                    },
+                    { throwable -> Timber.d(throwable) },
+                    { Timber.tag("INIT DATA").d("LOADING ENDED") },
+                ),
+        )
 
-    abstract fun title(): String
+        disposable.add(
+            filterManager
+                .asFlowable()
+                .startWith(filterManager)
+                .subscribeOn(schedulerProvider.io())
+                .observeOn(schedulerProvider.ui())
+                .subscribe(
+                    {
+                        applyFilter.onNext(filterManager)
+                    },
+                    { Timber.e(it) },
+                ),
+        )
+    }
 
-    abstract fun color(): String?
-
-    abstract fun icon(): String?
-
-    abstract fun count(): Int
-
-    abstract fun type(): String?
-
-    abstract fun typeName(): String
-
-    abstract fun programType(): String
-
-    abstract fun description(): String?
-
-    abstract fun onlyEnrollOnce(): Boolean
-
-    abstract fun accessDataWrite(): Boolean
-
-    abstract fun state(): String
-
-    companion object {
-
-        fun create(
-            uid: String,
-            displayName: String,
-            color: String?,
-            icon: String?,
-            count: Int,
-            type: String?,
-            typeName: String,
-            programType: String,
-            description: String?,
-            onlyEnrollOnce: Boolean,
-            accessDataWrite: Boolean
-        ): ProgramViewModel {
-            return AutoValue_ProgramViewModel(
-                uid,
-                displayName,
-                color,
-                icon,
-                count,
-                type,
-                typeName,
-                programType,
-                description,
-                onlyEnrollOnce,
-                accessDataWrite,
-                State.SYNCED.name
-            )
+    private fun fetchPrograms() {
+        viewModelScope.launch {
+            val result =
+                async(dispatchers.io()) {
+                    val programs =
+                        programRepository
+                            .homeItems(
+                                syncStatusController.observeDownloadProcess().value,
+                            ).blockingLast()
+                    if (featureConfigRepository.isFeatureEnable(Feature.RESPONSIVE_HOME)) {
+                        val feature = featureConfigRepository.featuresList.find { it.feature == Feature.RESPONSIVE_HOME }
+                        val totalItems =
+                            feature?.extras?.takeIf { it is FeatureOptions.ResponsiveHome }?.let {
+                                it as FeatureOptions.ResponsiveHome
+                                it.totalItems
+                            }
+                        programs.take(
+                            totalItems ?: programs.size,
+                        )
+                    } else {
+                        programs
+                    }
+                }
+            try {
+                _programs.postValue(result.await())
+            } catch (e: Exception) {
+                Timber.d(e)
+            }
         }
+    }
 
-        fun create(
-            uid: String,
-            displayName: String,
-            color: String?,
-            icon: String?,
-            count: Int,
-            type: String?,
-            typeName: String,
-            programType: String,
-            description: String?,
-            onlyEnrollOnce: Boolean,
-            accessDataWrite: Boolean,
-            state: String
-        ): ProgramViewModel {
-            return AutoValue_ProgramViewModel(
-                uid,
-                displayName,
-                color,
-                icon,
-                count,
-                type,
-                typeName,
-                programType,
-                description,
-                onlyEnrollOnce,
-                accessDataWrite,
-                state
-            )
+    fun onSyncStatusClick(program: ProgramUiModel) {
+        val programTitle = "$CLICK_ON${program.title}"
+        matomoAnalyticsController.trackEvent(HOME, SYNC_BTN, programTitle)
+        view.showSyncDialog(program)
+    }
+
+    fun updateProgramQueries() {
+        init()
+    }
+
+    fun onItemClick(programModel: ProgramUiModel) {
+        view.navigateTo(programModel)
+    }
+
+    fun dispose() {
+        disposable.clear()
+    }
+
+    fun downloadState() = syncStatusController.observeDownloadProcess()
+
+    fun setIsDownloading() {
+        viewModelScope.launch(dispatchers.io()) {
+            fetchPrograms()
         }
     }
 }

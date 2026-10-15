@@ -3,122 +3,128 @@ package org.dhis2.usescases.datasets.datasetInitial
 import io.reactivex.Flowable
 import io.reactivex.disposables.CompositeDisposable
 import io.reactivex.functions.BiFunction
-import org.dhis2.data.schedulers.SchedulerProvider
+import org.dhis2.commons.extensions.inDateRange
+import org.dhis2.commons.extensions.inOrgUnit
+import org.dhis2.commons.schedulers.SchedulerProvider
+import org.dhis2.mobile.commons.coroutine.CoroutineTracker
+import org.hisp.dhis.android.core.category.CategoryOption
 import org.hisp.dhis.android.core.organisationunit.OrganisationUnit
 import org.hisp.dhis.android.core.period.PeriodType
 import timber.log.Timber
 
 class DataSetInitialPresenter(
-    private val view: DataSetInitialView,
+    private val view: DataSetInitialContract.View,
     private val dataSetInitialRepository: DataSetInitialRepository,
-    private val schedulerProvider: SchedulerProvider
-) {
-
+    private val schedulerProvider: SchedulerProvider,
+) : DataSetInitialContract.Presenter {
     var compositeDisposable: CompositeDisposable = CompositeDisposable()
     private var catCombo: String? = null
     private var openFuturePeriods: Int? = 0
-    private var orgUnits: List<OrganisationUnit> = arrayListOf()
+    private var orgUnits: List<OrganisationUnit> =
+        ArrayList()
 
-    fun init() {
+    override fun init() {
         compositeDisposable.add(
-            dataSetInitialRepository.orgUnits()
+            dataSetInitialRepository
+                .orgUnits()
                 .subscribeOn(schedulerProvider.io())
                 .observeOn(schedulerProvider.ui())
                 .subscribe(
-                    { orgUnits ->
-                        this.orgUnits = orgUnits
-                        if (orgUnits.size == 1) {
-                            view.setOrgUnit(orgUnits[0])
-                        }
+                    { data: List<OrganisationUnit> ->
+                        orgUnits = data
+                        if (data.size == 1) view.setOrgUnit(data[0])
                     },
-                    Timber::e
-                )
+                    Timber::d,
+                ),
         )
-
         compositeDisposable.add(
-            dataSetInitialRepository.dataSet()
+            dataSetInitialRepository
+                .dataSet()
                 .subscribeOn(schedulerProvider.io())
                 .observeOn(schedulerProvider.ui())
                 .subscribe(
-                    { dataSetInitialModel ->
-                        catCombo = dataSetInitialModel.categoryCombo()
-                        openFuturePeriods = dataSetInitialModel.openFuturePeriods()
+                    { dataSetInitialModel: DataSetInitialModel ->
+                        catCombo = dataSetInitialModel.categoryCombo
+                        openFuturePeriods = dataSetInitialModel.openFuturePeriods
                         view.setData(dataSetInitialModel)
                     },
-                    Timber::e
-                )
+                    Timber::d,
+                ),
         )
     }
 
-    fun onBackClick() {
+    override fun onBackClick() {
         view.back()
     }
 
-    fun onOrgUnitSelectorClick() {
+    override fun onOrgUnitSelectorClick() {
         view.showOrgUnitDialog(orgUnits)
     }
 
-    fun onReportPeriodClick(periodType: PeriodType) {
+    override fun onReportPeriodClick(periodType: PeriodType) {
+        view.showPeriodSelector(periodType, openFuturePeriods)
+    }
+
+    override fun onCatOptionClick(catOptionUid: String) {
+        CoroutineTracker.increment()
         compositeDisposable.add(
-            dataSetInitialRepository.dataInputPeriod
+            dataSetInitialRepository
+                .catCombo(catOptionUid)
                 .subscribeOn(schedulerProvider.io())
                 .observeOn(schedulerProvider.ui())
                 .subscribe(
-                    { periods ->
-                        view.showPeriodSelector(
-                            periodType,
-                            periods,
-                            openFuturePeriods
+                    { data ->
+                        view.showCatComboSelector(
+                            catOptionUid,
+                            data.filter {
+                                it.access().data().write() &&
+                                    it.inDateRange(view.selectedPeriod) &&
+                                    it.inOrgUnit(view.selectedOrgUnit?.uid())
+                            },
+                        )
+                        CoroutineTracker.decrement()
+                    },
+                    Timber::d,
+                ),
+        )
+    }
+
+    override fun onActionButtonClick(periodType: PeriodType) {
+        compositeDisposable.add(
+            Flowable
+                .zip(
+                    dataSetInitialRepository.getCategoryOptionCombo(
+                        view.selectedCatOptions,
+                        catCombo,
+                    ),
+                    dataSetInitialRepository.getPeriodId(periodType, view.selectedPeriod),
+                    BiFunction { val0: String?, val1: String? ->
+                        Pair(
+                            val0!!,
+                            val1!!,
                         )
                     },
-                    Timber::e
-                )
-        )
-    }
-
-    fun onCatOptionClick(catOptionUid: String) {
-        compositeDisposable.add(
-            dataSetInitialRepository.catCombo(catOptionUid)
-                .subscribeOn(schedulerProvider.io())
+                ).subscribeOn(schedulerProvider.io())
                 .observeOn(schedulerProvider.ui())
                 .subscribe(
-                    { catOptions -> view.showCatComboSelector(catOptionUid, catOptions) },
-                    Timber::e
-                )
-        )
-    }
-
-    fun onActionButtonClick(periodType: PeriodType) {
-        compositeDisposable.add(
-            Flowable.zip<String, String, Pair<String, String>>(
-                dataSetInitialRepository.getCategoryOptionCombo(
-                    view.getSelectedCatOptions(),
-                    catCombo
-                ),
-                dataSetInitialRepository.getPeriodId(
-                    periodType,
-                    view.selectedPeriod
-                ),
-                BiFunction<String, String, Pair<String, String>> { catOptionCombo, periodId ->
-                    catOptionCombo to periodId
-                }
-            )
-                .subscribeOn(schedulerProvider.io())
-                .observeOn(schedulerProvider.ui())
-                .subscribe(
-                    { (catOptionCombo, periodId) ->
-                        view.navigateToDataSetTable(catOptionCombo, periodId)
+                    { response: Pair<String, String> ->
+                        view.navigateToDataSetTable(
+                            response.first,
+                            response.second,
+                        )
                     },
-                    Timber::e
-                )
+                    Timber::d,
+                ),
         )
     }
 
-    fun onDettach() {
+    override fun getCatOption(selectedOption: String): CategoryOption = dataSetInitialRepository.getCategoryOption(selectedOption)
+
+    override fun onDettach() {
         compositeDisposable.clear()
     }
 
-    fun displayMessage(message: String) {
+    override fun displayMessage(message: String) {
         view.displayMessage(message)
     }
 }

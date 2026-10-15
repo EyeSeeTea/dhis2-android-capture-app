@@ -24,11 +24,10 @@ public interface DataSetInitialRepository {
     Observable<List<CategoryOption>> catCombo(String categoryUid);
 
     @NonNull
-    Flowable<List<DateRangeInputPeriodModel>> getDataInputPeriod();
-
-    @NonNull
     Flowable<String> getCategoryOptionCombo(List<String> catOptions, String catCombo);
 
     @NonNull
     Flowable<String> getPeriodId(PeriodType periodType, Date date);
+
+    CategoryOption getCategoryOption(String selectedOption);
 }

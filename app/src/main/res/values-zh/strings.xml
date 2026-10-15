@@ -1,0 +1,624 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!--GENERAL-->
+    <string name="app_name">DHIS2</string>
+    <!-- Warnings and error messages -->
+    <string name="error">错误</string>
+    <string name="no_reserved_values">没有更多保留值，请联系管理员</string>
+    <string name="something_wrong">出问题了</string>
+    <!-- SyncService strings: -->
+
+    <string name="sync_events">事件</string>
+
+    <string name="sync_error_title">同步错误</string>
+    <string name="sync_error_text">同步中发生错误，请重试</string>
+    <string name="sync_incomplete_error_text">同步完成，但我们没有收到所有记录的服务器确认。这些记录在应用程序中仍被标记为“离线”状态。我们建议重试同步。</string>
+    <string name="metadata_sync_error">失败：同步过程中出了问题。如果有连接，请重试。如果错误仍然存在，请联系您的管理员。</string>
+    <string name="data_sync_warning_v2">您的数据存在冲突。请同步您的配置，查看数据并尝试再次同步。</string>
+    <string name="data_sync_error_v2">您的部分数据未能同步。</string>
+
+    <string name="enter_event_data">输入%s</string>
+    <string name="enter_cancel_event_data">输入/跳过 %s</string>
+    <string name="referral">转派</string>
+
+    <!-- Login -->
+    <string name="syncing_configuration">同步你的配置</string>
+    <string name="syncing_data_shortly">你的数据很快会被同步</string>
+    <string name="syncing_data">同步你的数据</string>
+    <string name="configuration_ready">你的配置已经准备好</string>
+    <string name="data_ready">你的数据已经准备好</string>
+    <string name="account_recovery">账号恢复</string>
+
+    <!--PERIOD-->
+    <string name="DAILY">每日</string>
+    <string name="WEEKLY">每周</string>
+    <string name="MONTHLY">每月</string>
+    <string name="YEARLY">每年</string>
+    <string name="clear_filters">清除过滤器</string>
+    <string name="action_accept">接受</string>
+    <string name="action_share_zero_items">分享</string>
+    <string name="action_share_single_item">共享 1%d 的条目</string>
+    <string name="action_share_multiple_item">共享 1%d 的条目</string>
+
+    <!-- Input hints -->
+    <string name="search">搜索</string>
+    <string name="search_add_new_te_type">搜索/添加新的 %s</string>
+    <string name="search_te_type">搜索 %s</string>
+    <string name="add_te_type">添加新的 %s</string>
+    <string name="enter_text">输入文本</string>
+    <string name="enter_long_text">输入长文本</string>
+    <string name="enter_number">输入数字</string>
+    <string name="enter_negative_integer">输入负整数</string>
+    <string name="enter_positive_integer_or_zero">输入正整数或零</string>
+    <string name="enter_positive_integer">输入正整数</string>
+    <string name="choose_date">选择日期</string>
+
+    <!-- Status -->
+
+    <string name="event_open">开放</string>
+    <string name="event_not_completed">没完成</string>
+    <string name="event_completed">事件完成</string>
+    <string name="read_only">只读</string>
+    <string name="completed">已完成</string>
+    <string name="cancelled">已取消</string>
+    <string name="re_open">重新打开</string>
+    <string name="active">活跃的</string>
+
+    <!-- State -->
+    <string name="state_synced">同步</string>
+    <string name="state_to_post">发送</string>
+    <string name="state_to_update">更新</string>
+    <string name="state_error">错误</string>
+
+    <!--Completion-->
+
+    <!--Event initial-->
+    <string name="update">更新</string>
+    <string name="org_unit">机构</string>
+    <string name="no_org_units">选择的日期没有开放的机构，请选择另外的日期或机构</string>
+    <string name="latitude">纬度</string>
+    <string name="longitude">经度</string>
+
+    <!--DataSet initial-->
+    <string name="report_period">报表周期</string>
+    <!--Event Detail-->
+    <string name="due_date">到期日期</string>
+    <string name="next_event">下一页%1$s</string>
+    <string name="cat_combo">分类选择框</string>
+    <string name="cancel">取消</string>
+    <string name="delete">删除</string>
+    <string name="most_recent_event_date">最近事件日期</string>
+    <string name="no_options">无可用选项</string>
+
+    <!--TEI Enrollment list-->
+    <string name="enrollment_list">报名名单</string>
+    <string name="active_programs">活动项目</string>
+    <string name="enroll">加入</string>
+
+    <!--TEI DASHBOARD-->
+    <string name="edit">编辑</string>
+    <string name="deactivate">去活</string>
+    <string name="program_not_allow_events">该项目不允许更多事件</string>
+
+    <!--DONE TASKS-->
+    <string name="events">事件</string>
+    <string name="done_task">主页</string>
+    <string name="log_out">退出</string>
+    <string name="show_more_events">显示%s更多…</string>
+    <string name="show_less_events">显示较少…</string>
+
+    <!-- SYNC -->
+    <string name="thirty_minutes">30分钟</string>
+    <string name="a_hour">1小时</string>
+    <string name="every_6_hours">6小时</string>
+    <string name="a_day">1天（默认）</string>
+    <string name="every_12_hours">12小时</string>
+    <string name="Manual">手工</string>
+    <string name="a_week">1周</string>
+    <string name="wipe_data_meesage">数据库将被删除。
+您将被要求重新登录。</string>
+    <string name="wipe_data_ok">接受</string>
+    <string name="wipe_data_no">取消</string>
+    <string name="SYNC_DATA">现在同步数据</string>
+    <string name="SYNC_META">现在同步配置</string>
+    <string name="SYNC_MANAGER">设置</string>
+    <string name="last_data_sync">最后一次同步时间</string>
+    <string name="refill_reserved_values">重新填充</string>
+    <string name="settings_sms_receiver_number">短信网关</string>
+    <string name="settings_sms_result_sender_number">短信结果发送者</string>
+    <string name="settings_sms_result_timeout">SMS 结果超时（秒）</string>
+    <string name="settings_sms_module_switch">激活短信提交</string>
+    <string name="settings_sms_response_wait_switch">等待短信结果响应</string>
+    <string name="settings_sync_period_v2">同步周期</string>
+    <string name="settings_limit_scope">设置限制</string>
+    <string name="settings_limit_globally">全局</string>
+    <string name="settings_limit_program">按项目</string>
+    <string name="settings_limit_ou">按机构</string>
+    <string name="settings_limit_ou_program">按机构和项目</string>
+    <!-- SEARCH TRACK ENTITY -->
+
+    <!--region SETTINCS-->
+    <string name="settingsSyncData">同步数据</string>
+    <string name="settingsSyncMetadata">同步配置</string>
+    <string name="settingsSyncParameters">同步参数</string>
+    <string name="settingsReservedValues">保留值</string>
+    <string name="settingsReservedValues_descr">这里你可以看到离线可用的值数量和保留一个新的</string>
+    <string name="settingsErrorLog">打开同步错误日志</string>
+    <string name="settingsErrorLog_descr">该日志包括你同步数据和元数据的所有错误。</string>
+    <string name="settingsDeleteLocalData">删除本地数据</string>
+    <string name="settingsDeleteLocalData_descr">所有存储在你的设备的采集app数据将被删除。没有同步到服务器的数据将丢失。</string>
+    <string name="settingsSms">短信设置</string>
+    <string name="settingsSms_descr">检查和编辑短信网关的相关参数。</string>
+    <string name="settingsCheckVersion">软件更新</string>
+    <string name="settingsExportDB">导出数据库</string>
+    <string name="settingsExportDBMessage">导出数据库并与管理员共享</string>
+    <string name="settingTwoFA">双重身份验证</string>
+    <string name="settingsTwoFAStatus">状态</string>
+    <string name="settingTwoFADescr">分两步启用或禁用身份验证。</string>
+    <!--endregion-->
+
+    <!-- SEARCH OPTION SET -->
+    <string name="search_optionset">搜索</string>
+    <!--FORM FRAGMENT-->
+    <string name="report_date">报表日期</string>
+    <string name="add_file">添加文件</string>
+    <string name="write_new_note">书写新笔记</string>
+    <string name="clear">清除</string>
+    <string name="add_note">添加笔记</string>
+    <string name="title_delete_go_back">你的数据已经被保存</string>
+    <string name="tei_coordinates">坐标</string>
+
+    <!--EVENT SUMMARY-->
+
+    <!--AGE CUSTOM VIEW-->
+    <string name="incident_date">发生日期</string>
+    <string name="past_programs">过去的项目</string>
+
+    <!--PERMISSIONS-->
+    <string name="permission_denied">你没有执行该操作的权限</string>
+
+    <string name="period">周期</string>
+    <string name="tuto_main_1">欢迎来到DHIS2</string>
+    <string name="tuto_main_2">你可以在这里查看你的活动</string>
+    <string name="tuto_main_3">你可以应用一个过滤器</string>
+    <string name="tuto_main_4">通过改变期间和选择日期</string>
+    <string name="tuto_main_5">或按机构过滤</string>
+    <string name="tuto_main_6">在主菜单上的选择其他操作</string>
+
+    <!-- RELATIONSHIPS -->
+    <string name="next">下一步</string>
+    <string name="search_min_num_attr">你至少需要输入 %d个属性便于搜索</string>
+
+    <!-- QR -->
+    <string name="QR_SCANNER">导入二维码数据</string>
+    <string name="button_ok">好</string>
+    <string name="qr_id">标识</string>
+    <string name="qr_attributes">属性</string>
+    <string name="qr_enrollment">加入</string>
+    <string name="qr_events">事件</string>
+    <string name="qr_relationships">关系</string>
+    <string name="read_more_qr">读取下一个二维码获取更多信息</string>
+    <string name="save_qr">停止读取并保存数据</string>
+    <string name="qr_no_data">无数据</string>
+    <string name="qr_error_id">无效的二维码</string>
+    <string name="qr_error_attr">该属性不能被添加</string>
+
+    <string name="about">关于</string>
+    <string name="programs_to_enroll">加入的项目</string>
+    <string name="share">分享</string>
+    <string name="share_qr">共享二维码</string>
+    <string name="tei">跟踪实体</string>
+    <string name="teis">跟踪实体</string>
+    <string name="wipe_data">重置应用数据和配置</string>
+    <string name="warning_error_on_complete_title">检查</string>
+    <string name="save">保存</string>
+    <string name="reserved_value">保留值</string>
+
+    <!--ABOUT-->
+    <string name="about_app">应用版本：%s</string>
+    <string name="about_sdk">SDK版本：%s</string>
+    <string name="about_connected">连接到：%s</string>
+    <string name="about_user">当前用户：%s</string>
+    <string name="about_more">更多关于该应用的信息，查看：<a href="https://drive.google.com/open?id=1YHRBk6LSp6uROfs19-wCfQGc-rgl2f5iDrhCDasTR8M">这里</a></string>
+    <string name="about_git">可在<a href="https://github.com/dhis2/dhis2-android-capture-app"> GitHub </a>上获得此应用程序的当前版本和先前版本以及源代码。 DHIS2 Android 采集APP根据自由软件基金会发布的GNU通用公共许可条款获得许可-详情请参阅<a href="http://www.gnu.org/licenses/gpl-3.0.html"> http://www.gnu.org/licenses/gpl-3.0.html </a>。</string>
+    <string name="about_dev">由<a href="https://www.dhis2.org/"> DHIS2 </a>项目组开发和维护，这是奥斯陆大学<a href="https://www.mn.uio.no/ifi/english/">信息学系</a>的一部分。</string>
+    <string name="about_contact">关于该应用更多信息或问题请联系 <a href="mailto:android@dhis2.org">android@dhis2.org</a>和lin_xd@126.com</string>
+
+    <string name="search_program_not_selected">选择一个项目开始加入登记</string>
+    <string name="search_access_error">你没有请求的权限</string>
+    <string name="all_tei_type">所有 %s</string>
+    <string name="invalid_phone_number">不是有效的的电话号码</string>
+    <string name="invalid_possitive_zero">仅仅允许正整数和零</string>
+    <string name="select_option">选择选项</string>
+    <string name="event_completed_title">完成的事件</string>
+    <string name="event_completed_message">该项目的所有事件已经完成。你同时要关闭该项目吗？</string>
+    <string name="complete_enrollment_message_V2">您也想完成%s吗？</string>
+    <string name="check_event">检查</string>
+
+    <string name="menu_home">主页</string>
+    <string name="appwidget_text">例子</string>
+    <string name="showHelp">显示帮助</string>
+    <string name="tuto_dashboard_1">这是实体仪表盘</string>
+    <string name="tuto_dashboard_2">查看实体概要信息</string>
+    <string name="tuto_dashboard_6">这里你将看到所有的事件。点击查看事件详情。</string>
+    <string name="tuto_dashboard_7">通过菜单添加关系、查看指标或写笔记。</string>
+    <string name="tuto_event_initial_new_1">输入所有数据创建事件</string>
+    <string name="tuto_event_initial_1">点击检查事件完成状态</string>
+    <string name="relationships">关系</string>
+    <string name="empty_tei_add">没有注册事件，单击“ +”添加一个新事件。</string>
+    <string name="qr_data_values">数据值</string>
+    <string name="info">信息</string>
+    <string name="qr_no_id_error">不能读取该ID</string>
+    <string name="delete_local_data">删除本地数据</string>
+    <string name="dashboard_overview">概要</string>
+    <string name="empty_indicators">该项目无指标</string>
+    <string name="unselect_enrollment">所有的加入登记</string>
+    <string name="unselect_enrollment_description">显示所有活动项目的仪表盘</string>
+    <string name="error_dialog_title">同步错误日志</string>
+    <string name="share_with">分享</string>
+    <string name="unique_warning">值应该唯一，发现相同的。还没有保存，请检查。</string>
+    <string name="please_wait">请等待.....</string>
+    <string name="skip">跳过</string>
+    <string name="no_intructions">该屏没有信息</string>
+    <string name="delete_local_data_message">没有同步的数据不会丢失，你真想要继续</string>
+    <string name="delete_local_data_error">数据不能删除，请重试</string>
+    <string name="delete_local_data_done">删除本地数据成功完成</string>
+    <string name="resource_not_found">%s没有发现</string>
+    <string name="relationship_not_found_message">你试图访问的记录不可用。你想搜索吗？</string>
+    <string name="sync_by_sms">通过短信同步。</string>
+    <string name="state_warning">警告</string>
+    <string name="state_uploading">上载中</string>
+    <string name="state_relationship">关系</string>
+    <string name="sent_by_sms">通过短信发送</string>
+    <string name="action_close">关闭</string>
+    <string name="tuto_main_11">点击这里检查同步信息。</string>
+    <string name="relationship_error_recursive">你不能关联记录到自身。</string>
+    <string name="change_calendar_view">改变日历视图。</string>
+    <string name="relationship_without_enrollment">你试图访问的记录还没有注册。你不能访问仪表盘。</string>
+    <string name="formatting_error">格式化错误</string>
+    <string name="dashboard_menu_delete_tei_v2">删除 %s</string>
+    <string name="delete_authority_error">你没有删除记录的权限</string>
+    <string name="adjusting_form">调整表单。。。</string>
+
+    <string name="sms_amount_question">你接受发送 %d消息？</string>
+    <string name="sms_sending">发送 %1$d/%2$d</string>
+    <string name="sms_waiting_amount_confirm">等待确认量：%d</string>
+    <string name="sms_all_sent">所有发送的</string>
+    <string name="sms_submission_completed">提交完成</string>
+    <string name="sms_waiting_confirmation">等待确认短信</string>
+    <string name="sms_waiting_timeout">没有收到确认消息</string>
+    <string name="sms_confirmed">确认收到</string>
+    <string name="sms_error">发送错误</string>
+    <string name="sms_error_item_not_ready">数据条目没有准备好发送</string>
+    <string name="sms_error_no_network">无网络</string>
+    <string name="sms_error_no_check_network_permission">没有检查网络的权限</string>
+    <string name="sms_error_no_receive_sms_permission">没有接收短信的权限</string>
+    <string name="sms_error_no_send_sms_permission">没有发送权限</string>
+    <string name="sms_error_no_gateway_set">没有设置网关</string>
+    <string name="sms_error_no_user_login">用户没有登录</string>
+    <string name="sms_error_module_disabled">短信模块被关闭</string>
+    <string name="sms_metadata_empty">短信模块没有初始化，没有发现需要的元数据。</string>
+    <string name="sms_count_error">短信数量不能接受</string>
+    <string name="sms_state_started">开始的短信提交。</string>
+    <string name="sms_state_converted">数据读取和转换的。提交ID：%d</string>
+    <string name="sms_title_enrollment">SMS 跟踪实体实例TEI注册和报名</string>
+    <string name="sms_title_event">SMS事件注册</string>
+    <string name="sms_title_data_set">SMS数据集提交</string>
+
+    <string name="syncing">同步</string>
+
+    <string name="copied_text">副本</string>
+
+    <!--region TRACKER IMPORT CONFLICT MESSAGES-->
+    <string name="polygon">多边形</string>
+    <!--endregion-->
+
+    <string name="security_title">安全</string>
+    <string name="security_rooted_message">基于安全原因，该版本的app不允许使用根设备。请使用培训版本。</string>
+
+    <string name="filters_active">应用过滤器</string>
+    <string name="filters_disabled">无过滤器</string>
+    <string name="filters_title_period">周期</string>
+    <string name="filters_title_org_unit">机构</string>
+    <string name="filters_title_state">同步</string>
+    <string name="filters_title_assigned">指派给我</string>
+    <string name="filter_period_today">今天</string>
+    <string name="filter_period_yesterday">昨天</string>
+    <string name="filter_period_tomorrow">明天</string>
+    <string name="filter_period_this_week">本周</string>
+    <string name="filter_period_last_week">上周</string>
+    <string name="filter_perdior_next_week">下周</string>
+    <string name="filter_period_this_month">本月</string>
+    <string name="filter_period_last_month">上月</string>
+    <string name="filter_period_next_month">下月</string>
+    <string name="filter_period_form_to">从——到</string>
+    <string name="filter_period_other">其它</string>
+    <string name="filter_period_any">任何时候</string>
+    <string name="filter_event_status_open">开放</string>
+    <string name="filter_event_status_schedule">调度</string>
+    <string name="filter_event_status_overdue">逾期</string>
+    <string name="filter_event_status_visited">已随访</string>
+    <string name="filter_event_status_completed">已完成</string>
+    <string name="filter_event_status_skipped">跳过的</string>
+    <string name="limit_setting">设置限制%s</string>
+    <string name="sms_enabled">短信模块被激活</string>
+    <string name="sms_disabled">短信模块被关闭</string>
+    <string name="sms_downloading_data">下载短信模块，请等待。</string>
+    <string name="sms_empty_gateway">短信网关不能为空</string>
+    <string name="granular_sync_enrollments_empty">没有登记可以上传</string>
+    <string name="granular_sync_unsupported_task">转换任务不支持。</string>
+    <string name="set_pin">设置PIN</string>
+    <string name="conflict">冲突</string>
+    <string name="change_event_date">改变日期</string>
+    <string name="go_back">后退</string>
+    <string name="data_sets">数据集</string>
+    <string name="no_notes">无笔记</string>
+    <string name="no_add_notes">没有更多的编辑可添加</string>
+    <string name="new_note">新笔记</string>
+    <string name="note_saved">笔记被保存了</string>
+    <string name="discard_note">放弃笔记？</string>
+    <string name="interval_now">现在</string>
+    <string name="interval_minute_ago">%d分钟前</string>
+    <string name="interval_hour_ago">%d小时前</string>
+    <string name="interval_yesterday">昨天</string>
+    <string name="enrollment_single_section_label">属性- %s</string>
+    <string name="select_time">选择时间</string>
+    <string name="enter_letter">输入字符</string>
+    <string name="enter_unit_interval">输入0-1之间的数</string>
+    <string name="enter_percentage">输入百分比</string>
+    <string name="enter_phone_number">输入电话号码</string>
+    <string name="enter_email">输入电子邮件</string>
+    <string name="choose_ou">选择机构</string>
+    <string name="enter_url">输入url</string>
+    <string name="enter_value">输入值</string>
+    <string name="reserved_values_hint">每个TEI的属性下载的保留值</string>
+    <string name="reserved_values_left">剩下%s 保留值</string>
+    <string name="manage_reserved_values_button">管理保留值</string>
+    <string name="events_to_download">待下载的事件</string>
+    <string name="teis_to_download">下载的跟踪实体</string>
+    <string name="program_settings">项目设置</string>
+    <string name="limit_scope_all_ou_trailing">所有机构</string>
+    <string name="limit_scope_global_trailing">全局</string>
+    <string name="limit_scope_ou_trailing">每个机构</string>
+    <string name="limit_scope_program_trailing">每个项目</string>
+    <string name="limit_scope_ou_program_trailing">每个机构和项目</string>
+    <string name="activity_program_settings">项目同步设置</string>
+    <string name="syncing_period_not_editable">同步期间不能编辑</string>
+    <string name="sync_parameters_not_editable">同步参数不可编辑</string>
+    <string name="rv_no_editable">下载的保留值数量不能编辑</string>
+    <string name="downloading">下载中</string>
+    <string name="filter_sync_synced">已同步</string>
+    <string name="filter_sync_not_synced">未同步</string>
+    <string name="filter_sync_error">同步错误</string>
+    <string name="filter_sync_sms">短信已同步</string>
+    <string name="saved">已经保存！</string>
+    <string name="fk_message">遗失 %s %s 从%s %s</string>
+    <string name="filters_title_event_status">事件状态</string>
+    <string name="dataset_empty_list_can_create">没有数据，点击“+”添加新的记录</string>
+    <string name="dataset_emtpy_list_can_not_create">没有数据，您没有权限添加新记录</string>
+    <string name="validation_rules_empty_description">没有提供描述或指导</string>
+    <string name="validation_rules_data_to_review">复查的数据</string>
+    <string name="status_change_error_active_exist">已经存在活动的注册</string>
+    <string name="enrollment_status_active">开放</string>
+    <string name="enrollment_status_completed">完成</string>
+    <string name="enrollment_status_cancelled">已取消</string>
+    <string name="download_tei_error">选择的%s不能下载</string>
+    <string name="filters_title_date">日期</string>
+    <string name="privacy_policy_title">私有策略</string>
+    <string name="open_privacy_policy">点击这里检查<a href="">隐私策略</a></string>
+    <string name="break_glass_error_v2">由于%s 受保护，您不能从其他组织单位注册该程序。
+请联系您的管理员。</string>
+    <string name="field_is_mandatory">此字段是必填字段</string>
+    <string name="security_debugger_message">出于安全原因，此版本的应用程序不允许与adb一起使用。请使用培训版本。</string>
+
+    <string name="customactivityoncrash_error_activity_error_occurred_explanation">哎呀！有些事情没有按计划进行。
+让我们帮你恢复行动。</string>
+    <string name="customactivityoncrash_error_activity_restart_app">后退</string>
+    <string name="customactivityoncrash_error_activity_error_details_copy">复制到剪贴板</string>
+    <string name="metada_first_sync_error">与您的服务器同步时发现错误。如果可能，与系统管理员共享错误。</string>
+    <string name="enrollment_date_edition_warning">还有计划的事件，不能重新安排</string>
+    <string name="section_charts">图表</string>
+    <string name="navigation_list_view">列表</string>
+    <string name="navigation_table_view">表格显示</string>
+    <string name="navigation_map_view">地图</string>
+    <string name="navigation_analytics">分析工具</string>
+    <string name="navigation_tasks">任务</string>
+    <string name="navigation_programs">项目</string>
+    <string name="navigation_charts">可视化图表应用</string>
+    <string name="navigation_relationships">关系</string>
+    <string name="navigation_notes">笔记</string>
+    <string name="navigation_data_entry">数据输入</string>
+    <string name="navigation_form">表单</string>
+    <string name="navigation_tei_data">详情</string>
+    <string name="show_bar_graph">查看柱状图</string>
+    <string name="show_line_graph">查看折线图</string>
+    <string name="show_table_graph">查看表格</string>
+    <string name="show_table_value">查看值</string>
+    <string name="show_pie_value">以饼图形式查看</string>
+    <string name="working_list_default_label">工作清单%s</string>
+    <string name="filter_period_last_n_days">最近%d天</string>
+    <string name="filter_period_this_year">今年</string>
+    <string name="filter_period_this_bimonth">本俩月</string>
+    <string name="filter_period_last_bimonth">最近俩月</string>
+    <string name="filter_period_this_quarter">本季度</string>
+    <string name="filter_period_last_quarter">最近一季</string>
+    <string name="filter_period_six_months">这六个月</string>
+    <string name="filter_period_last_six_months">最近六个月</string>
+    <string name="filter_period_last_n_years">最近%d年</string>
+    <string name="filter_period_last_n_months">最近%d个月</string>
+    <string name="filter_period__last_n_weeks">最近%d周</string>
+    <string name="filter_period_weeks_this_year">今年的几周</string>
+    <string name="filter_period_months_this_year">今年的月份</string>
+    <string name="filter_period_bimonths_this_year">今年的俩月</string>
+    <string name="filter_period_quarters_this_year">今年的季度</string>
+    <string name="filter_period_months_last_year">去年的月份</string>
+    <string name="filter_period_quarters_last_year">四分之一年</string>
+    <string name="filter_period_last_year">去年</string>
+    <string name="filter_period_this_biweek">这个双周</string>
+    <string name="filter_period_last_biweek">上个双周</string>
+    <string name="filter_period_last_n_bimonths">最近%d个双月</string>
+    <string name="filter_period_last_n_quarters">最近的%d个季度</string>
+    <string name="last_n_months">最近%d个月</string>
+    <string name="filter_period_this_financial_year">本财年</string>
+    <string name="filter_period_last_financial_year">上一财政年</string>
+    <string name="filter_period_last_n_financial_years">最近%d个财政年度</string>
+    <string name="filter_period_last_n_biweeks">最近%d双周</string>
+    <string name="section_feedback">反馈</string>
+    <string name="section_indicators">指标</string>
+    <string name="camera_permission_denied">相机权限被拒绝。\n您需要启用它才能使用此功能。</string>
+    <string name="section_charts_indicators">图表和指标</string>
+    <string name="take_photo">拍照</string>
+    <string name="break_glass_dialog_title">该项目受保护</string>
+    <string name="break_glass_hint">在此说明原因</string>
+    <string name="openid_session_expired">会话已过期</string>
+    <string name="openid_session_expired_message">您当前的会话已过期。出于安全原因，您将需要再次提供凭据</string>
+    <string name="week_period_span_default_label">星期%d %s到%s</string>
+    <string name="action_do_not_show_again">不再显示</string>
+    <string name="feature_configuration">特征配置</string>
+    <string name="show_radar_graph">显示为雷达图</string>
+    <string name="filter_follow_up_label">跟进%s</string>
+    <string name="update_field_error">无法更新此字段。请再试一次</string>
+    <string name="blocked_by_completion">此数据不可编辑，因为已标记为已完成</string>
+    <string name="edition_expired">此数据不可编辑，因为其编辑时间已过期</string>
+    <string name="edition_no_write_access">您无权编辑此数据</string>
+    <string name="event_date_not_in_orgunit_range">此数据不可修改，因为单位部门已关闭</string>
+    <string name="edition_no_catcombo_access">您无权编辑此数据</string>
+    <string name="edition_orgunit_user_scope">您无法编辑此机构的数据</string>
+    <string name="error_tei_online_search_title">网上搜索返回如下信息：</string>
+    <string name="delete_account">删除帐户</string>
+    <string name="main_menu_troubleshooting">配置疑难解答</string>
+    <string name="troubleshooting_language_title">语言</string>
+    <string name="troubleshooting_language_description">点击此处更改应用程序的语言</string>
+    <string name="troubleshooting_rules_title">项目规则验证</string>
+    <string name="troubleshooting_rules_description">此操作将检查所有配置的规则并显示错误配置（如果有）</string>
+    <string name="troubleshooting_ongoing_rule_validation">正在验证项目规则...</string>
+    <string name="troubleshooting_pass_rule_validation">未发现任何警告</string>
+    <string name="troobleshooting_pass_rule_validation_title">一切看起来都很棒</string>
+    <string name="not_saved">未保存</string>
+    <string name="review_message">某些字段需要您注意。\n您要查看表单吗？</string>
+    <string name="search_loading_more">加载更多结果</string>
+    <string name="search_no_results_in_program">%s 没有更多结果</string>
+    <string name="search_outside_action">在此项目之外搜索</string>
+    <string name="string_no_more_results">没有更多结果</string>
+    <string name="search_no_more_results_offline">搜索更多结果</string>
+    <string name="search_no_results">此搜索没有结果</string>
+    <string name="search_too_many_results">结果太多</string>
+    <string name="search_too_many_results_message">尝试更改搜索以缩小结果范围。</string>
+    <string name="search_new_te_type">新%s</string>
+    <string name="action_ok">Ok!</string>
+    <string name="init_search">开始搜索以找到任何 %s</string>
+    <string name="search_or_create">您可以搜索或创建一个新的 %s</string>
+    <string name="missing_warning_fields_completed_events">您收到了一些警告信息。</string>
+    <string name="missing_warning_fields_events">您有一些警告消息。\n您想将此表单标记为完成吗？</string>
+    <string name="missing_error_fields_events">一些字段有错误并且它们没有被保存。 \n您要查看表单吗？</string>
+    <string name="event_can_be_completed">您想将此表单标记为已完成吗？</string>
+    <string name="event_error_on_complete">您有一些错误消息。\n您要查看它们吗？</string>
+    <string name="re_opened">重新开放</string>
+    <string name="account_disable_title">帐户已禁用</string>
+    <string name="account_disable_message">您的帐户已被管理员禁用。</string>
+    <string name="search_unable_search_outside">要在此项目之外进行搜索，请打开搜索表单并填写以下 %s 字段之一：</string>
+    <string name="customactivityoncrash_error_activity_build_version">构建版本：%s</string>
+    <string name="customactivityoncrash_error_activity_buid_date">构建日期：%s</string>
+    <string name="customactivityoncrash_error_activity_current_date">当前日期：%s</string>
+    <string name="customactivityoncrash_error_activity_device">设备：%s</string>
+    <string name="customactivityoncrash_error_activity_os_version">操作系统版本：%s</string>
+    <string name="syncing_resource">正在同步 %s…</string>
+    <string name="sms_sync_sms_app_chooser_title">发送短信</string>
+    <string name="sms_sync_is_sms_sent">你发短信了吗？</string>
+    <string name="downloading_image_resources">正在下载图片...</string>
+    <string name="enrolledIn">已加入</string>
+    <string name="ownedBy">拥有者</string>
+    <string name="sync_dialog_title_not_synced">需要同步</string>
+    <string name="sync_dialog_title_error">同步错误</string>
+    <string name="sync_dialog_title_synced">已同步</string>
+    <string name="sync_dialog_title_warning">同步警告</string>
+    <string name="sync_dialog_title_syncing">同步</string>
+    <string name="sync_dialog_title_sms_syced">短信已发送</string>
+    <string name="sync_dialog_message_not_synced_all">您要发送所有更改吗？</string>
+    <string name="sync_dialog_message_not_synced_program">您要发送对 %s 的更改吗？</string>
+    <string name="sync_dialog_message_not_synced_tei">您要发送对此 %s 的更改吗</string>
+    <string name="sync_dialog_message_synced_all">您要检查更新吗？</string>
+    <string name="sync_dialog_message_synced_program">您要检查 %s 上的更新吗？</string>
+    <string name="sync_dialog_message_synced_tei">您要检查此 %s 的更新吗？</string>
+    <string name="sync_dialog_message_sms_synced">是否要再次发送短信？</string>
+    <string name="sync_dialog_action_send">发送</string>
+    <string name="sync_dialog_action_refresh">刷新</string>
+    <string name="sync_dialog_action_not_now">现在不要</string>
+    <string name="tap_to_explore_action">点击此处探索</string>
+    <string name="new_version_message">应用程序版本<b>%s </b> 现已推出。您想下载吗？</string>
+    <string name="software_update">软件更新</string>
+    <string name="remind_me_later">之后</string>
+    <string name="download_now">现在下载</string>
+    <string name="check_for_updates">检查更新</string>
+    <string name="no_updates">没有新的更新</string>
+    <string name="unknow_sources_denied">未知来源权限被拒绝。\n您需要启用它才能安装版本。</string>
+    <string name="storage_denied">存储权限被拒绝。\n您需要启用它才能安装版本。</string>
+    <string name="app_version">应用版本</string>
+    <string name="error_applying_rule_effects">程序配置出了问题，我们无法加载此事件。请联系您的系统管理员。</string>
+    <string name="dashboard_menu_delete_person">删除人员</string>
+    <string name="permission_notification_denied">通知权限被拒绝。</string>
+    <string name="permission_notification_granted">已授予通知许可。</string>
+    <string name="not_synced">未同步</string>
+    <string name="sync_retry">重试同步</string>
+    <string name="marked_follow_up">标记为后续</string>
+    <string name="overdue">逾期%s</string>
+    <string name="registered_in">已登记</string>
+    <string name="view_only">只读</string>
+    <string name="at_enroll_org_unit">在%s.</string>
+    <string name="no_access_to_it">你无法访问它。</string>
+    <string name="scheduled">已安排：%s</string>
+    <string name="scheduled_for">预定%s</string>
+    <string name="skipped">跳过</string>
+    <string name="programs">项目</string>
+    <string name="sync_successful">同步成功</string>
+    <string name="sync_warning">同步警告</string>
+    <string name="sync_error">同步错误</string>
+    <string name="mark_follow_up">后续标记</string>
+    <string name="coordinates">坐标</string>
+    <string name="no_data_access">您无权访问数据。\n请与您的管理员联系。</string>
+    <string name="sync_offline_check_connection">您似乎已离线。请检查您的连接</string>
+    <string name="delete_tei_dialog_title">删除此%s？</string>
+    <string name="delete_tei_dialog_message">此 %s 及其所有程序中的所有数据都将被删除。此操作无法撤消。</string>
+    <string name="remove_enrollment_dialog_title">从 %s 中删除？</string>
+    <string name="remove_enrollment_dialog_message">%s 中的数据将被删除。此操作无法撤消。</string>
+    <string name="schedule_next">安排下一个</string>
+    <string name="schedule">调度</string>
+    <string name="enter">输入</string>
+    <string name="refer">流转</string>
+    <string name="scheduled_enter_event">已经调度</string>
+    <string name="enter_event">进入%1$s</string>
+    <string name="cancel_event">取消%1$s</string>
+    <string name="program_stage">项目阶段</string>
+    <string name="event">事件</string>
+    <string name="timeline">时间线</string>
+    <string name="database_export_downloaded">数据库已下载</string>
+    <string name="show_more">更多</string>
+    <string name="show_less">显示较少</string>
+    <string name="sync">同步</string>
+    <string name="successful_sync">成功同步</string>
+    <string name="syncing_something">正在同步 %s…</string>
+    <string name="file_resources">文件资源</string>
+    <string name="show_description">显示说明</string>
+    <string name="hide_description">隐藏说明</string>
+    <string name="biometric_title">确认是您</string>
+    <string name="use_password">使用密码</string>
+    <string name="transfer">流转</string>
+    <string name="transfer_tei_org_sheet_title">转到%s</string>
+    <string name="transfer_tei_org_sheet_description">从%s 到...</string>
+    <string name="successfully_transferred">成功流转</string>
+    <string name="event_cancelled">%1$s 已取消</string>
+    <string name="due_date_updated">更新到期日</string>
+    <string name="complete_enrollment_label">完整%s</string>
+    <string name="deactivate_enrollment_label">停用%s</string>
+    <string name="reopen_enrollment_label">重新打开%s</string>
+    <plurals name="error_count_label">
+        <item quantity="other">%s 错误</item>
+    </plurals>
+
+    <plurals name="warning_count_label">
+        <item quantity="other">%s 警告</item>
+    </plurals>
+
+    <plurals name="settings_specific_programs">
+        <item quantity="other">这里有%s个项目有特定的设置</item>
+    </plurals>
+</resources>

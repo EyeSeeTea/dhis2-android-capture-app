@@ -1,40 +1,50 @@
 package org.dhis2.usescases.events
 
-import android.app.DatePickerDialog
 import android.content.Context
-import android.content.DialogInterface
 import android.content.Intent
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.View
-import androidx.appcompat.app.AlertDialog
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.databinding.DataBindingUtil
-import java.text.ParseException
-import java.util.Calendar
-import java.util.Locale
-import javax.inject.Inject
+import androidx.paging.compose.collectAsLazyPagingItems
 import org.dhis2.App
 import org.dhis2.R
+import org.dhis2.commons.date.DateUtils
+import org.dhis2.commons.date.toUiStringResource
+import org.dhis2.commons.dialogs.AlertBottomDialog
+import org.dhis2.commons.dialogs.bottomsheet.BottomSheetDialog
+import org.dhis2.commons.dialogs.bottomsheet.BottomSheetDialogUiModel
+import org.dhis2.commons.periods.ui.PeriodSelectorContent
 import org.dhis2.databinding.ActivityEventScheduledBinding
-import org.dhis2.databinding.WidgetDatepickerBinding
+import org.dhis2.form.model.EventMode
+import org.dhis2.usescases.eventsWithoutRegistration.eventCapture.EventCaptureActivity
+import org.dhis2.usescases.eventsWithoutRegistration.eventDetails.models.EventDate
+import org.dhis2.usescases.eventsWithoutRegistration.eventDetails.models.EventInputDateUiModel
+import org.dhis2.usescases.eventsWithoutRegistration.eventDetails.providers.ProvideInputDate
+import org.dhis2.usescases.eventsWithoutRegistration.eventDetails.providers.ProvidePeriodSelector
+import org.dhis2.usescases.eventsWithoutRegistration.eventDetails.providers.willShowCalendar
 import org.dhis2.usescases.general.ActivityGlobalAbstract
-import org.dhis2.utils.DateUtils
-import org.dhis2.utils.customviews.PeriodDialog
-import org.hisp.dhis.android.core.category.CategoryCombo
-import org.hisp.dhis.android.core.category.CategoryOption
 import org.hisp.dhis.android.core.event.Event
 import org.hisp.dhis.android.core.event.EventStatus
 import org.hisp.dhis.android.core.period.PeriodType
 import org.hisp.dhis.android.core.program.Program
 import org.hisp.dhis.android.core.program.ProgramStage
-import timber.log.Timber
+import org.hisp.dhis.mobile.ui.designsystem.theme.Spacing
+import javax.inject.Inject
 
 const val EXTRA_EVENT_UID = "EVENT_UID"
 
-class ScheduledEventActivity : ActivityGlobalAbstract(), ScheduledEventContract.View {
-
+class ScheduledEventActivity :
+    ActivityGlobalAbstract(),
+    ScheduledEventContract.View {
     companion object {
-        fun getIntent(context: Context, eventUid: String): Intent {
+        fun getIntent(
+            context: Context,
+            eventUid: String,
+        ): Intent {
             val intent = Intent(context, ScheduledEventActivity::class.java)
             intent.putExtra(EXTRA_EVENT_UID, eventUid)
             return intent
@@ -45,6 +55,7 @@ class ScheduledEventActivity : ActivityGlobalAbstract(), ScheduledEventContract.
     private lateinit var program: Program
     private lateinit var event: Event
     private lateinit var binding: ActivityEventScheduledBinding
+
     @Inject
     lateinit var presenter: ScheduledEventContract.Presenter
 
@@ -53,11 +64,12 @@ class ScheduledEventActivity : ActivityGlobalAbstract(), ScheduledEventContract.
             (applicationContext as App).userComponent()!!.plus(
                 ScheduledEventModule(
                     intent.extras!!.getString(
-                        EXTRA_EVENT_UID
-                    )!!
-                )
+                        EXTRA_EVENT_UID,
+                    )!!,
+                    this,
+                ),
             )
-            ).inject(this)
+        ).inject(this)
         super.onCreate(savedInstanceState)
         binding = DataBindingUtil.setContentView(this, R.layout.activity_event_scheduled)
         binding.presenter = presenter
@@ -65,7 +77,7 @@ class ScheduledEventActivity : ActivityGlobalAbstract(), ScheduledEventContract.
 
     override fun onResume() {
         super.onResume()
-        presenter.init(this)
+        presenter.init()
     }
 
     override fun onPause() {
@@ -76,14 +88,13 @@ class ScheduledEventActivity : ActivityGlobalAbstract(), ScheduledEventContract.
     override fun setEvent(event: Event) {
         this.event = event
 
-        binding.dueDate.setText(DateUtils.uiDateFormat().format(event.dueDate()))
-
         when (event.status()) {
             EventStatus.OVERDUE, EventStatus.SCHEDULE -> {
                 binding.actionButton.visibility = View.VISIBLE
                 binding.actionButton.text = getString(R.string.skip)
                 binding.actionButton.setOnClickListener { presenter.skipEvent() }
             }
+
             else -> {
                 binding.actionButton.visibility = View.GONE
                 binding.actionButton.setOnClickListener(null)
@@ -91,18 +102,107 @@ class ScheduledEventActivity : ActivityGlobalAbstract(), ScheduledEventContract.
         }
     }
 
-    override fun setStage(programStage: ProgramStage) {
+    override fun setStage(
+        programStage: ProgramStage,
+        event: Event,
+    ) {
         this.stage = programStage
         binding.programStage = programStage
-        binding.dateLayout.hint =
-            programStage.executionDateLabel() ?: getString(R.string.report_date)
-        binding.dueDateLayout.hint = getString(R.string.due_date)
+        binding.scheduledEventFieldContainer.apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.Spacing16)) {
+                    val eventDate =
+                        EventDate(
+                            label =
+                                programStage.executionDateLabel()
+                                    ?: getString(R.string.report_date),
+                            dateValue = "",
+                        )
+                    val dueDate =
+                        EventDate(
+                            label = programStage.dueDateLabel() ?: getString(R.string.due_date),
+                            dateValue = DateUtils.uiDateFormat().format(event.dueDate() ?: ""),
+                        )
 
-        if (programStage.hideDueDate() == true) {
-            binding.dueDateLayout.visibility = View.GONE
+                    if (willShowCalendar(programStage.periodType())) {
+                        ProvideInputDate(
+                            EventInputDateUiModel(
+                                eventDate = eventDate,
+                                allowsManualInput = false,
+                                detailsEnabled = true,
+                                onDateClick = {},
+                                onDateSelected = { date ->
+                                    presenter.setEventDate(
+                                        presenter.formatDateValues(
+                                            date,
+                                        ),
+                                    )
+                                },
+                                selectableDates = presenter.getSelectableDates(program, false),
+                            ),
+                        )
+
+                        if (programStage.hideDueDate() == false) {
+                            ProvideInputDate(
+                                EventInputDateUiModel(
+                                    eventDate = dueDate,
+                                    allowsManualInput = false,
+                                    detailsEnabled = true,
+                                    onDateClick = {},
+                                    onDateSelected = { date ->
+                                        presenter.setDueDate(presenter.formatDateValues(date))
+                                    },
+                                    selectableDates = presenter.getSelectableDates(program, true),
+                                ),
+                            )
+                        }
+                    } else {
+                        ProvidePeriodSelector(
+                            uiModel =
+                                EventInputDateUiModel(
+                                    eventDate = eventDate,
+                                    detailsEnabled = true,
+                                    onDateClick = {
+                                        showPeriodDialog(
+                                            periodType = programStage.periodType(),
+                                            scheduling = false,
+                                        )
+                                    },
+                                    onDateSelected = {},
+                                    onClear = { },
+                                    required = true,
+                                    showField = true,
+                                    selectableDates = presenter.getSelectableDates(program, false),
+                                ),
+                            modifier = Modifier,
+                        )
+
+                        if (programStage.hideDueDate() == false) {
+                            ProvidePeriodSelector(
+                                uiModel =
+                                    EventInputDateUiModel(
+                                        eventDate = dueDate,
+                                        detailsEnabled = true,
+                                        onDateClick = {
+                                            showPeriodDialog(
+                                                periodType = programStage.periodType(),
+                                                scheduling = true,
+                                            )
+                                        },
+                                        onDateSelected = {},
+                                        onClear = { },
+                                        required = true,
+                                        showField = true,
+                                        selectableDates = presenter.getSelectableDates(program, false),
+                                    ),
+                                modifier = Modifier,
+                            )
+                        }
+                    }
+                }
+            }
         }
-
-        setEventDateClickListener(programStage.periodType())
     }
 
     override fun setProgram(program: Program) {
@@ -110,215 +210,44 @@ class ScheduledEventActivity : ActivityGlobalAbstract(), ScheduledEventContract.
         binding.name = program.displayName()
     }
 
-    fun setEventDateClickListener(periodType: PeriodType?) {
-        binding.date.setOnClickListener {
-            if (periodType == null) {
-                showCustomCalendar(
-                    DatePickerDialog.OnDateSetListener { datePicker, year, month, day ->
-                        val date =
-                            String.format(Locale.getDefault(), "%s-%02d-%02d", year, month + 1, day)
-                        try {
-                            presenter.setEventDate(DateUtils.uiDateFormat().parse(date))
-                        } catch (e: ParseException) {
-                            Timber.e(e)
-                        }
-                    },
-                    false
-                )
-            } else {
-                var minDate =
-                    DateUtils.getInstance().expDate(null, program.expiryDays()!!, periodType)
-                val lastPeriodDate =
-                    DateUtils.getInstance().getNextPeriod(periodType, minDate, -1, true)
-
-                if (lastPeriodDate.after(
-                    DateUtils.getInstance().getNextPeriod(
-                        program.expiryPeriodType(),
-                        minDate,
-                        0
-                    )
-                )
-                ) {
-                    minDate = DateUtils.getInstance().getNextPeriod(periodType, lastPeriodDate, 0)
-                }
-
-                PeriodDialog()
-                    .setPeriod(periodType)
-                    .setMinDate(minDate)
-                    .setMaxDate(DateUtils.getInstance().today)
-                    .setPossitiveListener { selectedDate -> presenter.setEventDate(selectedDate) }
-                    .show(supportFragmentManager, PeriodDialog::class.java.simpleName)
-            }
-        }
-
-        binding.dueDate.setOnClickListener {
-            if (periodType == null) {
-                showCustomCalendar(
-                    DatePickerDialog.OnDateSetListener { _, year, month, day ->
-                        val date =
-                            String.format(Locale.getDefault(), "%s-%02d-%02d", year, month + 1, day)
-                        try {
-                            presenter.setDueDate(DateUtils.uiDateFormat().parse(date))
-                        } catch (e: ParseException) {
-                            Timber.e(e)
-                        }
-                    },
-                    true
-                )
-            } else {
-                var minDate =
-                    DateUtils.getInstance().expDate(null, program.expiryDays()!!, periodType)
-                val lastPeriodDate =
-                    DateUtils.getInstance().getNextPeriod(periodType, minDate, -1, true)
-
-                if (lastPeriodDate.after(
-                    DateUtils.getInstance().getNextPeriod(
-                        program.expiryPeriodType(),
-                        minDate,
-                        0
-                    )
-                )
-                ) {
-                    minDate = DateUtils.getInstance().getNextPeriod(periodType, lastPeriodDate, 0)
-                }
-
-                PeriodDialog()
-                    .setPeriod(periodType)
-                    .setMinDate(minDate)
-                    .setMaxDate(DateUtils.getInstance().today)
-                    .setPossitiveListener { selectedDate -> presenter.setDueDate(selectedDate) }
-                    .show(supportFragmentManager, PeriodDialog::class.java.simpleName)
-            }
-        }
-    }
-
-    private fun showCustomCalendar(
-        listener: DatePickerDialog.OnDateSetListener,
-        isDueDate: Boolean
+    private fun showPeriodDialog(
+        periodType: PeriodType?,
+        scheduling: Boolean,
     ) {
-        val layoutInflater = LayoutInflater.from(context)
-        val widgetBinding = WidgetDatepickerBinding.inflate(layoutInflater)
-        val datePicker = widgetBinding.widgetDatepicker
-
-        val calendar = Calendar.getInstance()
-
-        if (isDueDate) {
-            calendar.time = event.dueDate()
-            calendar.add(Calendar.DAY_OF_YEAR, stage.standardInterval() ?: 0)
-        }
-
-        datePicker.updateDate(
-            calendar.get(Calendar.YEAR),
-            calendar.get(Calendar.MONTH),
-            calendar.get(Calendar.DAY_OF_MONTH)
-        )
-
-        if (program.expiryPeriodType() != null) {
-            val minDate = DateUtils.getInstance().expDate(
-                null,
-                program.expiryDays() ?: 0,
-                program.expiryPeriodType()
-            )
-            datePicker.minDate = minDate!!.time
-        }
-
-        if (!isDueDate) {
-            datePicker.maxDate = System.currentTimeMillis() - 1000
-        }
-
-        val alertDialog = AlertDialog.Builder(context, R.style.DatePickerTheme)
-
-        alertDialog.setView(widgetBinding.root)
-        val dialog = alertDialog.create()
-
-        widgetBinding.changeCalendarButton.setOnClickListener {
-            showNativeCalendar(listener, isDueDate)
-            dialog.dismiss()
-        }
-        widgetBinding.clearButton.setOnClickListener { dialog.dismiss() }
-        widgetBinding.acceptButton.setOnClickListener {
-            listener.onDateSet(datePicker, datePicker.year, datePicker.month, datePicker.dayOfMonth)
-            dialog.dismiss()
-        }
-
-        dialog.show()
-    }
-
-    private fun showNativeCalendar(
-        listener: DatePickerDialog.OnDateSetListener,
-        isDueDate: Boolean
-    ) {
-        val calendar = Calendar.getInstance()
-
-        if (isDueDate) {
-            calendar.time = event.dueDate()
-            calendar.add(Calendar.DAY_OF_YEAR, stage.standardInterval() ?: 0)
-        }
-
-        val datePickerDialog = DatePickerDialog(
-            this, listener,
-            calendar.get(Calendar.YEAR),
-            calendar.get(Calendar.MONTH),
-            calendar.get(Calendar.DAY_OF_MONTH)
-        )
-
-        if (program.expiryPeriodType() != null) {
-            val minDate = DateUtils.getInstance().expDate(
-                null,
-                program.expiryDays() ?: 0,
-                program.expiryPeriodType()
-            )
-            datePickerDialog.datePicker.minDate = minDate!!.time
-        }
-
-        if (!isDueDate) {
-            datePickerDialog.datePicker.maxDate = System.currentTimeMillis() - 1000
-        }
-
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
-            datePickerDialog.setButton(
-                DialogInterface.BUTTON_NEUTRAL,
-                getString(R.string.change_calendar)
-            ) { _, _ ->
-                datePickerDialog.dismiss()
-                showCustomCalendar(listener, isDueDate)
-            }
-        }
-
-        datePickerDialog.show()
-    }
-
-    override fun setCatCombo(
-        catCombo: CategoryCombo,
-        selectedOptions: HashMap<String, CategoryOption>
-    ) {
-        binding.catComboLayout.removeAllViews()
-
-        /*for (category in catCombo.categories()!!) {
-            val catSelectorBinding = CategorySelectorBinding.inflate(LayoutInflater.from(this))
-            catSelectorBinding.catCombLayout.setHint(category.displayName())
-            catSelectorBinding.catCombo.setOnClickListener(
-                    { view ->
-                        CategoryOptionPopUp.getInstance()
-                                .setCategory(category)
-                                .setDate(event.dueDate())
-                                .setOnClick { item ->
-                                    if (item != null)
-                                        selectedOptions[category.uid()] = item
-                                    else
-                                        selectedOptions.remove(category.uid())
-                                    catSelectorBinding.catCombo.setText(item?.displayName())
-                                    if (selectedOptions.size == catCombo.categories()!!.size)
-                                        presenter.setCatOptionCombo(catCombo.uid(), ArrayList(selectedOptions.values))
-                                }
-                                .show(this, catSelectorBinding.getRoot())
+        BottomSheetDialog(
+            bottomSheetDialogUiModel =
+                BottomSheetDialogUiModel(
+                    title = getString((periodType ?: PeriodType.Daily).toUiStringResource()),
+                    iconResource = -1,
+                ),
+            showTopDivider = true,
+            showBottomDivider = true,
+            content = { bottomSheetDialog, scrollState ->
+                val periods = presenter.fetchPeriods(scheduling).collectAsLazyPagingItems()
+                PeriodSelectorContent(
+                    periods = periods,
+                    scrollState = scrollState,
+                ) { selectedPeriod ->
+                    selectedPeriod.startDate.let {
+                        presenter.setDueDate(it)
                     }
+                    bottomSheetDialog.dismiss()
+                }
+            },
+        ).show(supportFragmentManager, AlertBottomDialog::class.java.simpleName)
+    }
+
+    override fun openFormActivity() {
+        val bundle =
+            EventCaptureActivity.getActivityBundle(
+                event.uid(),
+                program.uid(),
+                EventMode.SCHEDULE,
             )
-
-            if (selectedOptions[category.uid()] != null)
-                catSelectorBinding.catCombo.setText(selectedOptions[category.uid()]!!.displayName())
-
-            binding.catComboLayout.addView(catSelectorBinding.getRoot())
-        }*/
+        Intent(activity, EventCaptureActivity::class.java).apply {
+            putExtras(bundle)
+            startActivity(this)
+            finish()
+        }
     }
 }

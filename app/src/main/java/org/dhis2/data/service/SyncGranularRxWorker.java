@@ -1,5 +1,12 @@
 package org.dhis2.data.service;
 
+import static org.dhis2.commons.Constants.ATTRIBUTE_OPTION_COMBO;
+import static org.dhis2.commons.Constants.CATEGORY_OPTION_COMBO;
+import static org.dhis2.commons.Constants.CONFLICT_TYPE;
+import static org.dhis2.commons.Constants.ORG_UNIT;
+import static org.dhis2.commons.Constants.PERIOD_ID;
+import static org.dhis2.commons.Constants.UID;
+
 import android.content.Context;
 
 import androidx.annotation.NonNull;
@@ -7,7 +14,8 @@ import androidx.work.Data;
 import androidx.work.RxWorker;
 import androidx.work.WorkerParameters;
 
-import org.dhis2.utils.DateUtils;
+import org.dhis2.commons.date.DateUtils;
+import org.dhis2.commons.sync.ConflictType;
 import org.hisp.dhis.android.core.imports.TrackerImportConflict;
 import org.jetbrains.annotations.NotNull;
 
@@ -19,14 +27,6 @@ import javax.inject.Inject;
 
 import io.reactivex.Single;
 import timber.log.Timber;
-
-import static org.dhis2.utils.Constants.ATTRIBUTE_OPTION_COMBO;
-import static org.dhis2.utils.Constants.CATEGORY_OPTION_COMBO;
-import static org.dhis2.utils.Constants.CONFLICT_TYPE;
-import static org.dhis2.utils.Constants.ORG_UNIT;
-import static org.dhis2.utils.Constants.PERIOD_ID;
-import static org.dhis2.utils.Constants.UID;
-import static org.dhis2.utils.granularsync.SyncStatusDialog.ConflictType;
 
 public class SyncGranularRxWorker extends RxWorker {
 
@@ -54,33 +54,11 @@ public class SyncGranularRxWorker extends RxWorker {
                 })
                         .onErrorReturn(error -> Result.failure());
             case TEI:
-                return Single.fromObservable(presenter.syncGranularTEI(uid)).map(d2Progress -> {
-                    if (!presenter.checkSyncTEIStatus(uid)) {
-                        List<TrackerImportConflict> trackerImportConflicts =
-                                presenter.messageTrackerImportConflict(uid);
-                        List<String> mergeDateConflicts = new ArrayList<>();
-                        for (TrackerImportConflict conflict : trackerImportConflicts) {
-                            Calendar calendar = Calendar.getInstance();
-                            calendar.setTimeInMillis(conflict.created().getTime());
-                            String date = DateUtils.databaseDateFormat().format(calendar.getTime());
-                            mergeDateConflicts.add(
-                                    date + "/" + conflict.conflict());
-                        }
-                        Data data = new Data.Builder().putStringArray("conflict",
-                                mergeDateConflicts.toArray(new String[mergeDateConflicts.size()])).build();
-                        return Result.failure(data);
-                    }
-                    return Result.success();
-                })
+                return Single.fromObservable(presenter.syncGranularTEI(uid)).map(d2Progress -> checkTEISyncStatusResult(uid))
                         .onErrorReturn(error -> Result.failure());
             case EVENT:
                 return Single.fromObservable(presenter.syncGranularEvent(uid))
-                        .map(d2Progress -> {
-                            if (!presenter.checkSyncEventStatus(uid))
-                                return Result.failure();
-
-                            return Result.success();
-                        })
+                        .map(d2Progress -> checkEventSyncStatusResult(uid))
                         .doOnError(Timber::e)
                         .onErrorReturn(error -> Result.failure());
             case DATA_SET:
@@ -106,5 +84,49 @@ public class SyncGranularRxWorker extends RxWorker {
                 return Single.just(Result.failure());
         }
 
+    }
+
+    private Result checkEventSyncStatusResult(String uid) {
+        switch (presenter.checkSyncEventStatus(uid)) {
+            case ERROR:
+                return Result.failure();
+            case INCOMPLETE:
+                Data data;
+                data = new Data.Builder().putStringArray(
+                        "conflict",
+                        new String[]{"INCOMPLETE"}
+                ).build();
+                return Result.failure(data);
+            default:
+                return Result.success();
+        }
+    }
+
+    private Result checkTEISyncStatusResult(String uid) {
+        Data data;
+        switch (presenter.checkSyncTEIStatus(uid)) {
+            case ERROR:
+                List<TrackerImportConflict> trackerImportConflicts =
+                        presenter.messageTrackerImportConflict(uid);
+                List<String> mergeDateConflicts = new ArrayList<>();
+                for (TrackerImportConflict conflict : trackerImportConflicts) {
+                    Calendar calendar = Calendar.getInstance();
+                    calendar.setTimeInMillis(conflict.created().getTime());
+                    String date = DateUtils.databaseDateFormat().format(calendar.getTime());
+                    mergeDateConflicts.add(
+                            date + "/" + conflict.displayDescription());
+                }
+                data = new Data.Builder().putStringArray("conflict",
+                        mergeDateConflicts.toArray(new String[mergeDateConflicts.size()])).build();
+                return Result.failure(data);
+            case INCOMPLETE:
+                data = new Data.Builder().putStringArray(
+                        "conflict",
+                        new String[]{"INCOMPLETE"}
+                ).build();
+                return Result.failure(data);
+            default:
+                return Result.success();
+        }
     }
 }
