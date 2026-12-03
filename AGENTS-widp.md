@@ -3,10 +3,10 @@
 EyeSeeTea fork of the DHIS2 Android Capture app for the WIDP client.
 
 - **Flavor:** `widp` (app ID: `com.eyeseetea.widp`)
-- **Current version:** `3.5.0-widp-fork-1`
+- **Current version:** `3.5.1-widp-fork-1`
 - **Upstream:** dhis2/dhis2-android-capture-app
 - **Baseline branch:** `develop-eyeseetea` (shared EyeSeeTea baseline, never client-specific)
-- **SDK fork:** EyeSeeTea/dhis2-android-sdk `1.15.0-eyeseetea-fork-1` (2FA + auth + disabled-account login patches)
+- **SDK fork:** EyeSeeTea/dhis2-android-sdk `1.15.1-eyeseetea-fork-1` (2FA + auth + disabled-account login patches)
 
 ## Project structure
 

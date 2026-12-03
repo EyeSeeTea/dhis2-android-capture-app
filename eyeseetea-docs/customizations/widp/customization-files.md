@@ -7,10 +7,10 @@ Technical inventory of the WIDP customization surface on top of `develop-eyeseet
 - Client: `widp`
 - Flavor: `widp`
 - Base branch: `develop-eyeseetea`
-- Base commit: `173334dbb` (`develop-eyeseetea`, 3.5.0)
+- Base commit: `e35c65735` (`develop-eyeseetea`, 3.5.1)
 - Generated on: `2026-03-25`
-- Last updated: `2026-11-11`
-- Working tree status: `clean` (post-merge to 3.5.0; both flavors build; `:app:testWidpDebugUnitTest`, `:login:allTests` and `ktlintCheck` green)
+- Last updated: `2026-12-03`
+- Working tree status: `clean` (post-merge to 3.5.1; both flavors build; `:app:testWidpDebugUnitTest`, `:login:allTests` and `ktlintCheck` green)
 
 This file is intentionally separate from `eyeseetea-docs/customizations/eyeseetea/customizations-eyeseetea.md`:
 - that file documents the shared EyeSeeTea reference branch
@@ -96,7 +96,7 @@ compiler found them.
 Status: `active`
 
 - `form/src/main/java/org/dhis2/form/data/FormValueStore.kt` — upload: `saveFileResource(path = filePath, uid = uid, isImage = false)` in place of `isImage = valueType == ValueType.IMAGE`. Since 3.5.0 the flag selects the SDK's `ResourceContext`: `false` is `FileContext`, which skips the SDK's image compression; `true` is `ProgramImageContext`, which compresses to about 600 KB unless the server's program settings say `ORIGINAL`.
-- `app/src/main/java/org/dhis2/data/server/ServerModule.kt` — download: `getD2Configuration` sets `.fileResizerDimension(FileResizerHelper.Dimension.ORIGINAL)`, so the SDK downloads images at their original size. It needs the SDK fork's `D2Configuration.fileResizerDimension` (customization "Original Size Image Download", `1.15.0-eyeseetea-fork-1`).
+- `app/src/main/java/org/dhis2/data/server/ServerModule.kt` — download: `getD2Configuration` sets `.fileResizerDimension(FileResizerHelper.Dimension.ORIGINAL)`, so the SDK downloads images at their original size. It needs the SDK fork's `D2Configuration.fileResizerDimension` (customization "Original Size Image Download", `1.15.1-eyeseetea-fork-1`).
 
 The upload line is one argument on one line, which makes it the easiest customization in the fork
 to lose to an automerge. The checks are `grep -c 'isImage = false' FormValueStore.kt`, which must
@@ -240,7 +240,7 @@ flavor; in 3.4.2 upstream moved the module to the KMP `androidLibrary` DSL and d
 flavors from it altogether. Earlier notes claimed this file had been "absorbed upstream" when it
 had not. It has now, and the build is the evidence.
 
-SDK patch — in the `EyeSeeTea/dhis2-android-sdk` fork at `1.15.0-eyeseetea-fork-1`, not in this
+SDK patch — in the `EyeSeeTea/dhis2-android-sdk` fork at `1.15.1-eyeseetea-fork-1`, not in this
 repository:
 
 - `core/.../user/internal/LogInCall.kt` — `generate2FAErrorIfRequired()`
@@ -278,7 +278,7 @@ Status: `active` (depends on the EyeSeeTea SDK fork)
   registration away from `LoginActivity`, while authenticated activities retain the existing
   redirect to login.
 - `gradle/libs.versions.toml` — pins the SDK artifact
-  `1.15.0-eyeseetea-fork-1`, which contains the fix first released as `1.14.2-eyeseetea-fork-3`
+  `1.15.1-eyeseetea-fork-1`, which contains the fix first released as `1.14.2-eyeseetea-fork-3`
   (tag on `d532cddcbc`, same code as `febe27964b`) and maps the wire status
   `ACCOUNT_DISABLED` to `D2ErrorCode.USER_ACCOUNT_DISABLED`, stops before `/api/me` and preserves
   local account data for a rejected credential login.
@@ -366,7 +366,7 @@ Status: `active`
 These differ from the baseline but implement no client behavior. They are listed so that the
 two-dot diff against `develop-eyeseetea` has no unexplained entries.
 
-- `gradle/libs.versions.toml` — `vName = 3.5.0-widp-fork-1`. `vCode` and the SDK tag come from the baseline unchanged
+- `gradle/libs.versions.toml` — `vName = 3.5.1-widp-fork-1`. `vCode` and the SDK tag come from the baseline unchanged
 - `app/build.gradle.kts` — the `widp` product flavor (the Markwon dependency in the same file belongs to 2.3)
 - `.github/workflows/eyeseetea-main.yml` — runs the WIDP unit tests where the baseline runs the `eyeseetea` ones
 - `app/src/eyeseetea/java/org/dhis2/utils/granularsync/GranularSyncModule.kt` — the baseline's own flavor file with `provideSyncUiStateMapper` joined onto one line. Not a behavior change: the baseline's two-line form fails this repo's `ktlintCheck` (`function-signature`), so the fork keeps the one-line form. Taking the baseline's version back re-breaks lint; verified 2026-11-11
@@ -384,8 +384,10 @@ at the end of Phase 4. Git carries the deletion through merges. Do not restore i
 
 ## 6. Notes
 
-- This inventory reflects the branch as of 2026-11-11, after the merge of `develop-eyeseetea`
-  at `173334dbb` (3.5.0). The notifications graph is still anchored on Koin and on the
+- This inventory reflects the branch as of 2026-12-03, after the merge of `develop-eyeseetea`
+  at `e35c65735` (3.5.1). The 3.5.1 upgrade was a trivial Oslo patch upgrade: no customization
+  conflict and no spec change, so the inventory only moved its versions; the full file-by-file
+  check is the 3.5.0 one of 2026-11-11. The notifications graph is still anchored on Koin and on the
   post-metadata-sync extension point, as since 3.4.2.
 - Each "No delta today" list exists for one reason: the feat-commit cross-check walks the files
   those commits touched and expects to find them here. They are separated from the live
