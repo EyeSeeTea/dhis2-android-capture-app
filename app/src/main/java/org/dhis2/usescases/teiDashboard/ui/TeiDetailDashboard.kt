@@ -64,7 +64,7 @@ fun TeiDetailDashboard(
         }
 
         card?.let {
-            // Eyeseetea customization
+            // EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form
             if (teiDashboardBioModel?.statusModel != null) {
                 TeiDashboardBioStatus(teiDashboardBioModel.statusModel)
             }

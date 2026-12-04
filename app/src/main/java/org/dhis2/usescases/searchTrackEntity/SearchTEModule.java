@@ -98,6 +98,7 @@ public class SearchTEModule {
     private final Context moduleContext;
     private final Map<String, List<String>> initialQuery;
     private final SyncStatusController syncStatusController;
+    // EyeSeeTea customization - Biometric Search Integration
     private final boolean fromRelationship;
 
     public SearchTEModule(SearchTEContractsModule.View view,
@@ -105,6 +106,7 @@ public class SearchTEModule {
                           String initialProgram,
                           Context context,
                           Map<String, List<String>> initialQuery,
+                          // EyeSeeTea customization - Biometric Search Integration
                           SyncStatusController syncStatusController,
                           boolean fromRelationship
     ) {
@@ -114,6 +116,7 @@ public class SearchTEModule {
         this.moduleContext = context;
         this.initialQuery = initialQuery;
         this.syncStatusController = syncStatusController;
+        // EyeSeeTea customization - Biometric Search Integration
         this.fromRelationship = fromRelationship;
     }
 
@@ -133,11 +136,13 @@ public class SearchTEModule {
                                                        FilterRepository filterRepository,
                                                        MatomoAnalyticsController matomoAnalyticsController,
                                                        ResourceManager resourceManager,
+                                                       // EyeSeeTea customization - Biometric Search Integration
                                                        ColorUtils colorUtils,
                                                        BasicPreferenceProvider basicPreferenceProvider) {
         return new SearchTEPresenter(view, d2, searchRepository, schedulerProvider,
                 analyticsHelper, initialProgram, teiType, preferenceProvider,
                 filterRepository, new DisableHomeFiltersFromSettingsApp(),
+                // EyeSeeTea customization - Biometric Search Integration
                 matomoAnalyticsController, syncStatusController, resourceManager, colorUtils,
                 basicPreferenceProvider);
     }
@@ -176,6 +181,7 @@ public class SearchTEModule {
                                       ThemeManager themeManager,
                                       DateUtils dateUtils,
                                       CustomIntentRepository customIntentRepository,
+                                      // EyeSeeTea customization - Biometric Search Integration
                                       DispatcherProvider dispatcherProvider,
                                       BasicPreferenceProvider basicPreferenceProvider) {
         return new SearchRepositoryImpl(teiType,
@@ -190,6 +196,7 @@ public class SearchTEModule {
                 themeManager,
                 dateUtils,
                 customIntentRepository,
+                // EyeSeeTea customization - Biometric Search Integration
                 dispatcherProvider,
                 basicPreferenceProvider);
     }
@@ -329,6 +336,7 @@ public class SearchTEModule {
     @Provides
     @PerActivity
     SearchTeiViewModelFactory providesViewModelFactory(
+            // EyeSeeTea customization - Biometric Search Integration
             SearchTEContractsModule.Presenter presenter,
             SearchRepository searchRepository,
             SearchRepositoryKt searchRepositoryKt,
@@ -340,10 +348,12 @@ public class SearchTEModule {
             ProgramConfigurationRepository programConfigurationRepository,
             SearchTrackedEntities searchTrackedEntities,
             FetchSearchParameters fetchSearchParameters,
+            // EyeSeeTea customization - Biometric Search Integration
             FetchOptionSetOptions fetchOptionSetOptions,
             BasicPreferenceProvider basicPreferenceProvider
     ) {
         return new SearchTeiViewModelFactory(
+                // EyeSeeTea customization - Biometric Search Integration
                 presenter,
                 searchRepository,
                 searchRepositoryKt,
@@ -363,6 +373,7 @@ public class SearchTEModule {
                 filterManager,
                 searchTrackedEntities,
                 fetchSearchParameters,
+                // EyeSeeTea customization - Biometric Search Integration
                 fetchOptionSetOptions,
                 basicPreferenceProvider,
                 fromRelationship

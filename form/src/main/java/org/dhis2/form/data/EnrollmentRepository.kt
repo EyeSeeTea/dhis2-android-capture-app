@@ -242,9 +242,11 @@ class EnrollmentRepository(
 
         val renderingType = getSectionRenderingType(programSection)
 
+        // EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form
         val label = attribute.displayFormName() ?: ""
 
         var fieldViewModel =
+            // EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form
             if (label.isBiometricText()) {
                 fieldFactory.createBiometrics(attribute.uid(), dataValue ?: "", sectionUid)
             } else {

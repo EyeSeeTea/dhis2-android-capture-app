@@ -144,6 +144,7 @@ class EventCaptureActivity :
                     ViewModelProvider(this, viewModelFactory)[DashboardViewModel::class.java]
                 supportFragmentManager
                     .beginTransaction()
+                    // EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form
                     .replace(R.id.tei_column, newInstance(programUid, teiUid, enrollmentUid, true, null))
                     .commit()
                 dashboardViewModel?.updateSelectedEventUid(eventUid)

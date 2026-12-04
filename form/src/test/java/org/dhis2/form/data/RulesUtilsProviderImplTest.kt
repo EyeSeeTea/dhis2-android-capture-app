@@ -117,6 +117,7 @@ class RulesUtilsProviderImplTest {
             "",
             null,
             null,
+            // EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form
             null,
             null,
             null,

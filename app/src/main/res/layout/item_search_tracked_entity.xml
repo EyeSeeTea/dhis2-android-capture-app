@@ -43,6 +43,7 @@
             name="orgUnit"
             type="String" />
 
+        <!-- EyeSeeTea customization - Biometric Duplicate Review And Confirm Identity -->
         <variable
             name="noneOfTheAbove"
             type="java.lang.Boolean" />

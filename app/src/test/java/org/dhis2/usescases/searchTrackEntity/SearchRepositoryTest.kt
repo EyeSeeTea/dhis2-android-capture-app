@@ -113,6 +113,8 @@ class SearchRepositoryTest {
     private val profilePictureProvider: ProfilePictureProvider = mock()
     private val customLabelProvider: CustomLabelProvider = mock()
     private val dateUtils: DateUtils = DateUtils()
+
+    // EyeSeeTea customization - Biometric Search Integration
     private val basicPreferenceProvider: BasicPreferenceProvider = mock()
 
     @Before
@@ -160,6 +162,7 @@ class SearchRepositoryTest {
                 dateUtils,
                 customIntentRepository,
                 dispatchers,
+                // EyeSeeTea customization - Biometric Search Integration
                 basicPreferenceProvider,
             )
     }

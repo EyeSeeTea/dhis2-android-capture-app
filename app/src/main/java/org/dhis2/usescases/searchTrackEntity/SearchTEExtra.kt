@@ -64,6 +64,7 @@ private fun parseMapFromJson(jsonString: String): Map<String, List<String>> =
         emptyMap()
     }
 
+// EyeSeeTea customization - Biometric Search Integration
 fun mapToJsonString(queryData: Map<String, List<String>?>): String? =
     try {
         val jsonObject = JSONObject()

@@ -36,6 +36,7 @@ class TeiDataRepositoryImpl(
     private val periodUtils: DhisPeriodUtils,
     private val metadataIconProvider: MetadataIconProvider,
     private val dateUtils: DateUtils,
+    // EyeSeeTea customization - Biometric Verification Persistence
     private val basicPreferenceProvider: BasicPreferenceProvider,
 ) : TeiDataRepository {
     override fun getTEIEnrollmentEvents(
@@ -192,6 +193,7 @@ class TeiDataRepositoryImpl(
             .blockingGet()
             ?.header
 
+    // EyeSeeTea customization - Biometric Verification Persistence
     override fun updateBiometricsAttributeValueInTei(
         value: String,
         parentTeiUid: String?,

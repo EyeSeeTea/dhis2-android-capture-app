@@ -201,6 +201,11 @@ the inventory refers to: no action.
   `EnrollmentModule`, `TEIDataContracts`, `AndroidManifest.xml`, `strings.xml`), and 20 Oslo files
   changed without a biometrics keyword to review one by one (e.g. `SearchTEExtra.kt` adds
   `mapToJsonString`). **User decision: full sweep as task 6.4, before section 7.**
+  **Closed (6.4, 2026-12-04).**
+  - The ~246 merge leftovers are aligned with the baseline: Oslo had renamed or removed them, and the fork kept them in 2025 merges.
+  - About 75 files are now in the inventory, and 79 markers were added.
+  - Dead code went to `refactors-pending.md`.
+  - Pre-existing inventory entries that point at missing paths (§3 notifications/granular sync, `SyncPresenterImpl.kt`, an elided `tracker/.../SearchTrackedEntities.kt`) are left for 9.1.
 - **Side result: full `:app:testSimprintsDebugUnitTest` passed (2026-12-04, 1022/1022).** Gradle
   applied `--tests` only to the last task in the command, so the `simprints` suite ran whole.
   Not a substitute for 8.1: `dhis2` and `testAndroidHostTest` still pending, and code may still change.

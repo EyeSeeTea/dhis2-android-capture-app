@@ -41,6 +41,7 @@
                     tools:ignore="ContentDescription"
                     app:tint="?onToolbarColor" />
 
+                <!-- EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form -->
                 <androidx.compose.ui.platform.ComposeView
                     android:id="@+id/editButton"
                     android:layout_width="wrap_content"
@@ -141,6 +142,7 @@
                     android:orientation="vertical"
                     app:layout_constraintGuide_percent=".75" />
 
+                <!-- EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form -->
                 <androidx.constraintlayout.widget.ConstraintLayout
                     android:id="@+id/tei_primary_color_view"
                     android:layout_width="0dp"
@@ -162,6 +164,7 @@
                 </androidx.constraintlayout.widget.ConstraintLayout>
 
 
+                <!-- EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form -->
                 <FrameLayout
                     android:id="@+id/tei_form_view"
                     android:layout_width="0dp"
@@ -185,6 +188,7 @@
                         app:tint="@color/white" />
                 </FrameLayout>
 
+                <!-- EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form -->
                 <FrameLayout
                     android:id="@+id/fragmentContainer"
                     android:layout_width="0dp"

@@ -49,8 +49,10 @@ class SearchScreenConfigurator(
         if (searchConfiguration.searchFilters.isOpened) {
             openFilters()
         } else if (searchConfiguration.searchForm.isOpened) {
+            // EyeSeeTea customization - Biometrics Mode Controls Per Program
             openSearch()
         } else {
+            // EyeSeeTea customization - Biometrics Mode Controls Per Program
             modifySidePanelContainerWidth(0f)
         }
 
@@ -81,6 +83,7 @@ class SearchScreenConfigurator(
             binding.programSpinner.visibility = View.VISIBLE
             binding.title.visibility = View.GONE
         } else {
+            // EyeSeeTea customization - Biometrics Mode Controls Per Program
             modifySidePanelContainerWidth()
         }
         binding.filterRecyclerLayout.visibility = View.VISIBLE
@@ -89,6 +92,7 @@ class SearchScreenConfigurator(
         changeBounds(false, R.id.filterRecyclerLayout, 16.dp)
     }
 
+    // EyeSeeTea customization - Biometrics Mode Controls Per Program
     private fun modifySidePanelContainerWidth(ratio: Float = 0.3f) {
         val constraintSet = ConstraintSet()
         constraintSet.clone(binding.backdropLayout)
@@ -119,6 +123,7 @@ class SearchScreenConfigurator(
             binding.programSpinner.visibility = View.GONE
             binding.title.visibility = View.VISIBLE
         } else {
+            // EyeSeeTea customization - Biometrics Mode Controls Per Program
             modifySidePanelContainerWidth(0.3f)
         }
         binding.searchContainer.visibility = View.VISIBLE

@@ -106,6 +106,7 @@ fun FieldProvider(
         }
     }
 
+    // EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form
     if (fieldUiModel is BiometricsAttributeUiModelImpl) {
         ProvideBiometricsAttribute(
             fieldUiModel = fieldUiModel,

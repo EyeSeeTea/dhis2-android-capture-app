@@ -37,6 +37,7 @@ class ProgramModule(
         matomoAnalyticsController: MatomoAnalyticsController,
         filterManager: FilterManager,
         schedulerProvider: SchedulerProvider,
+        // EyeSeeTea customization - Biometrics Configuration Selection Per Program Or Org Unit Group
         selectBiometricsConfig: SelectBiometricsConfig,
     ): ProgramViewModelFactory =
         ProgramViewModelFactory(
@@ -49,6 +50,7 @@ class ProgramModule(
             syncStatusController,
             schedulerProvider,
             NavigateToSingleProgram(programRepository),
+            // EyeSeeTea customization - Biometrics Configuration Selection Per Program Or Org Unit Group
             selectBiometricsConfig,
         )
 
@@ -73,6 +75,7 @@ class ProgramModule(
             customLabelProvider,
         )
 
+    // EyeSeeTea customization - Biometrics Configuration Selection Per Program Or Org Unit Group
     @Provides
     @PerFragment
     fun biometricsConfigRepository(

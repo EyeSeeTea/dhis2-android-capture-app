@@ -22,6 +22,7 @@ class ProgramViewModelFactory(
     private val syncStatusController: SyncStatusController,
     private val schedulerProvider: SchedulerProvider,
     private val navigateToSingleProgram: NavigateToSingleProgram,
+    // EyeSeeTea customization - Biometrics Configuration Selection Per Program Or Org Unit Group
     private val selectBiometricsConfig: SelectBiometricsConfig,
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -35,6 +36,7 @@ class ProgramViewModelFactory(
             syncStatusController,
             schedulerProvider,
             navigateToSingleProgram,
+            // EyeSeeTea customization - Biometrics Configuration Selection Per Program Or Org Unit Group
             selectBiometricsConfig,
         ) as T
 }

@@ -45,6 +45,8 @@ class SearchTEPresenterTest {
     private val syncStatusController: SyncStatusController = mock()
     private val resourceManager: ResourceManager = mock()
     private val colorUtils: ColorUtils = mock()
+
+    // EyeSeeTea customization - Biometric Search Integration
     private val basicPreferenceProvider: BasicPreferenceProvider = mock()
 
     @Before
@@ -92,6 +94,7 @@ class SearchTEPresenterTest {
                 syncStatusController,
                 resourceManager,
                 colorUtils,
+                // EyeSeeTea customization - Biometric Search Integration
                 basicPreferenceProvider,
             )
     }

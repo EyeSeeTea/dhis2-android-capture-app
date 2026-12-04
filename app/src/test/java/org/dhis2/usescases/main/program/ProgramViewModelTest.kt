@@ -69,6 +69,8 @@ class ProgramViewModelTest {
             on { isFeatureEnable(any()) } doReturn false
         }
     private val navigateToSingleProgram: NavigateToSingleProgram = mock()
+
+    // EyeSeeTea customization - Biometrics Configuration Selection Per Program Or Org Unit Group
     private val selectBiometricsConfig: SelectBiometricsConfig =
         mock {
             onBlocking { invoke(any()) } doReturn mock()
@@ -97,6 +99,7 @@ class ProgramViewModelTest {
                 syncStatusController,
                 schedulerProvider,
                 navigateToSingleProgram,
+                // EyeSeeTea customization - Biometrics Configuration Selection Per Program Or Org Unit Group
                 selectBiometricsConfig,
             )
     }

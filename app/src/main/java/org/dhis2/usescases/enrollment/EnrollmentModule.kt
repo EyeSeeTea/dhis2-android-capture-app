@@ -146,6 +146,7 @@ class EnrollmentModule(
         enrollmentObjectRepository: EnrollmentObjectRepository,
         teiRepository: TrackedEntityInstanceObjectRepository,
         programRepository: ReadOnlyOneObjectRepositoryFinalImpl<Program>,
+        // EyeSeeTea customization - Simprints Data Exchange And Mapping
         orgUnitRepository: OrgUnitRepository,
         schedulerProvider: SchedulerProvider,
         enrollmentFormRepository: EnrollmentFormRepository,
@@ -154,6 +155,7 @@ class EnrollmentModule(
         eventCollectionRepository: EventCollectionRepository,
         teiAttributesProvider: TeiAttributesProvider,
         dateEditionWarningHandler: DateEditionWarningHandler,
+        // EyeSeeTea customization - Simprints Data Exchange And Mapping
         basicPreferenceProvider: BasicPreferenceProvider,
     ): EnrollmentPresenterImpl =
         EnrollmentPresenterImpl(
@@ -162,6 +164,7 @@ class EnrollmentModule(
             enrollmentObjectRepository,
             teiRepository,
             programRepository,
+            // EyeSeeTea customization - Simprints Data Exchange And Mapping
             orgUnitRepository,
             schedulerProvider,
             enrollmentFormRepository,
@@ -170,9 +173,11 @@ class EnrollmentModule(
             eventCollectionRepository,
             teiAttributesProvider,
             dateEditionWarningHandler,
+            // EyeSeeTea customization - Simprints Data Exchange And Mapping
             basicPreferenceProvider,
         )
 
+    // EyeSeeTea customization - Simprints Data Exchange And Mapping
     @Provides
     @PerActivity
     fun provideOrgUnitRepository(d2: D2): OrgUnitRepository = OrgUnitD2Repository(d2)

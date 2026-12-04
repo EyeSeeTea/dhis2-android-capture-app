@@ -56,6 +56,8 @@ Commit note:
 - `gradle/libs.versions.toml` - release identity (`vName`, `vCode`) and the EyeSeeTea SDK fork version.
 - `app/src/main/java/org/dhis2/usescases/teiDashboard/DashboardViewModel.kt` (`_teiCanBeTransferred`/`checkIfTeiCanBeTransferred()`) - real, active Simprints customization (commit `7fe7f0f0d2`, not related to biometrics): caches `repository.teiCanBeTransferred()` in a `StateFlow`, populated once per `fetchDashboardModel()` call, so `checkIfTeiCanBeTransferred()` (called from `TeiDashboardMenu.kt`, inside composition) reads the cached value instead of hitting the database on every recomposition. Merged into this branch 2026-09-03 from `develop-simprints`, resolved as a merge conflict against baseline's `fetchDashboardModel()` rewrite (`CoroutineTracker.unconditionalIncrement/Decrement`, no `async`/`withContext(ui())`). Kept here because it does not fit any of the existing customization categories (not biometrics-specific); it has no OpenSpec spec.
 
+- `app/src/androidTest/assets/mocks/teidashboard/unique_id_tracked_entity_attribute_reserved_values.json` - empty file, not in `develop-eyeseetea`, but Oslo's `MockWebServerRobot` reads it. Kept so the instrumented tests can load it.
+
 ## 2. Shared-code customization implementation points
 
 ### 2.1 Biometric Search Integration
@@ -80,6 +82,17 @@ Supporting files in the same workflow:
 Additional files carrying the customization marker (inventory addition 2026-11-13, upgrade 3.5.0):
 - `app/src/main/java/org/dhis2/usescases/searchTrackEntity/SearchTeiModel.java` (Oslo file; biometrics fields and accessors)
 - `app/src/main/java/org/dhis2/usescases/searchTrackEntity/di/SearchTEKoinModule.kt` (Oslo file; `SearchTeiViewModelFactory` / `SearchTEIViewModel` wiring)
+
+Files added by the inventory sweep (2026-12-04, upgrade 3.5.1, task 6.4):
+- `commons/src/main/java/org/dhis2/commons/biometrics/` (shared biometrics constants, icon, preference keys, extensions and colors used by `app/` and `form/`)
+- `app/src/main/java/org/dhis2/usescases/searchTrackEntity/SearchTEModule.java` (Oslo file; `fromRelationship`, `BasicPreferenceProvider` wiring for the presenter, the repository and `SearchTeiViewModelFactory`)
+- `app/src/main/java/org/dhis2/usescases/searchTrackEntity/listView/SearchResult.kt` (Oslo file; `SEQUENTIAL_SEARCH` result type)
+- `app/src/main/java/org/dhis2/usescases/searchTrackEntity/ui/SearchTEUi.kt` (Oslo file; renders `SEQUENTIAL_SEARCH`)
+- `app/src/main/java/org/dhis2/usescases/searchTrackEntity/SearchTEExtra.kt` (Oslo file; `mapToJsonString()`, unused: see `refactors-pending.md`)
+- `app/src/main/res/layout/activity_search.xml`, `app/src/main/res/layout-land/activity_search.xml`, `app/src/main/res/layout/fragment_search_list.xml` (Oslo files; toolbar progress, search container and sequential-search actions)
+- `app/src/main/res/values/strings.xml` (Oslo file; the `<!--EyeSeeTea-->` block with the biometrics strings)
+- `app/src/test/java/org/dhis2/usescases/biometrics/ui/SequentialSearchTest.kt`
+- `app/src/test/java/org/dhis2/usescases/searchTrackEntity/SearchRepositoryTest.kt`, `app/src/test/java/org/dhis2/usescases/searchTrackEntity/SearchTEPresenterTest.kt` (Oslo files; `BasicPreferenceProvider` mock)
 
 Technical note:
 - Large Simprints-specific biometrics surface including client, config API, SID models, TEI attribute helpers, duplicates dialog, sequential search helpers, and dashboard mappers. This is the clearest active customization area in the fork.
@@ -109,6 +122,12 @@ Additional files carrying the customization marker (inventory addition 2026-11-1
 - `commons/src/main/java/org/dhis2/commons/prefs/PreferenceModule.kt` (Oslo file; keeps `BasicPreferenceProvider`, which the baseline removed)
 - `commonskmm/src/commonMain/kotlin/org/dhis2/mobile/commons/providers/PreferenceConstants.kt` (Oslo file; keeps the preferences file name of the flattened configuration)
 
+Files added by the inventory sweep (2026-12-04, upgrade 3.5.1, task 6.4):
+- `commons/src/main/java/org/dhis2/commons/prefs/BasicPreferenceProvider.kt`, `commons/src/main/java/org/dhis2/commons/prefs/BasicPreferenceProviderImpl.kt` (stores the selected config; also read by search, enrollment and the dashboard)
+- `app/src/main/java/org/dhis2/usescases/main/program/ProgramModule.kt`, `app/src/main/java/org/dhis2/usescases/main/program/ProgramViewModelFactory.kt` (Oslo files; `SelectBiometricsConfig` and `BiometricsConfigRepository` wiring)
+- `app/src/test/java/org/dhis2/usescases/main/program/ProgramViewModelTest.kt` (Oslo file)
+- `app/src/test/java/org/dhis2/usescases/biometrics/SelectBiometricsConfigTest.kt`
+
 Technical note:
 - The fork downloads a list of biometrics configurations, stores them locally, and chooses one active configuration when the user enters a program. Selection precedence is `program` first, then matching `orgUnitGroup`, then `default`. A `default` config is required and absence is treated as an error. The chosen configuration is flattened into preferences and drives `projectId`, `biometricsMode`, thresholds, module-id logic, verification duration, and TE type identification behavior.
 - The configuration is refreshed on two independent paths: at login (`SyncBiometricsConfig` → `LoginActivity`) and after every metadata sync (`PostMetadataSyncAction`). Both are required — login covers a logged-out user getting fresh config, the hook covers a user who stays logged in. Until 3.4.1 the second path lived in `SyncPresenterImpl.syncMetadata()`, which Oslo removed when metadata sync moved to the KMP `:sync` module.
@@ -128,6 +147,9 @@ Main implementation points:
 Supporting files in the same workflow:
 - `app/src/main/java/org/dhis2/usescases/searchTrackEntity/SearchTEScreenState.kt`
 - `app/src/main/java/org/dhis2/usescases/biometrics/entities/BiometricsConfig.kt`
+
+Files added by the inventory sweep (2026-12-04, upgrade 3.5.1, task 6.4):
+- `app/src/main/java/org/dhis2/usescases/searchTrackEntity/ui/SearchScreenConfigurator.kt` (Oslo file; side panel width for the search helper, only open in `full` mode)
 
 Technical note:
 - `ProgramViewModel` applies the selected config before navigating into a program. The active `biometricsMode` then affects downstream behavior: `full` enables biometric search and registration paths, `limited` removes biometric registration UI while preserving some biometric handling, and `zero` suppresses biometric UI/actions such as dashboard biometrics cards.
@@ -150,6 +172,9 @@ Supporting files in the same workflow:
 
 Additional files carrying the customization marker (inventory addition 2026-11-13, upgrade 3.5.0):
 - `app/src/test/java/org/dhis2/usescases/searchTrackEntity/SearchTEIViewModelTest.kt` (also carries the Biometric Duplicate Review And Confirm Identity tests, see §2.9)
+
+Files added by the inventory sweep (2026-12-04, upgrade 3.5.1, task 6.4):
+- `app/src/test/java/org/dhis2/usescases/biometrics/AgeInMonthsTest.kt`
 
 Technical note:
 - The fork computes age in months from the configured date-of-birth attribute and compares it to `ageThresholdMonths`. Below the threshold, search skips the biometric next-action path, dashboard biometrics actions are suppressed, enrollment biometric UI is flagged as under-threshold, and card rendering shows `Not Applicable` for missing biometrics instead of a negative marker.
@@ -211,6 +236,9 @@ Supporting files in the same workflow:
 Additional files carrying the customization marker (inventory addition 2026-11-13, upgrade 3.5.0):
 - `app/src/main/java/org/dhis2/usescases/searchTrackEntity/SearchRepository.java` (Oslo file; `getUserOrgUnits(programUid)` declaration)
 
+Files added by the inventory sweep (2026-12-04, upgrade 3.5.1, task 6.4):
+- `app/src/test/java/org/dhis2/usescases/biometrics/OrgUnitAsModuleIdTest.kt`, `app/src/test/java/org/dhis2/usescases/biometrics/GetLevel4DistrictParent.kt`, `app/src/test/java/org/dhis2/usescases/biometrics/GetOtgUnitAsModuleIdByBasicInfo.kt` (test and test helpers)
+
 Technical note:
 - `orgUnitLevelAsModuleId` is stored in the selected config and used to transform organisation unit context into the `moduleId` sent to Simprints. For single-org-unit flows it walks the org unit path with a relative offset and clamps to level 4; for multi-org-unit search identify it tries to compute a unique shared level-4 parent and falls back to `BiometricsClient.DefaultModuleId` if no single parent exists.
 
@@ -265,6 +293,12 @@ Additional files carrying the customization marker (inventory addition 2026-11-1
 - `app/src/test/java/org/dhis2/usescases/searchTrackEntity/SearchTEIViewModelTest.kt` (6 tests)
 - `app/src/test/java/org/dhis2/data/biometrics/biometricsClient/BiometricsClientTest.kt` (`selectedGuidOrNone` tests (confirm identity sends `none_selected`, 2026-11-13))
 
+Files added by the inventory sweep (2026-12-04, upgrade 3.5.1, task 6.4):
+- `app/src/main/java/org/dhis2/data/user/UserComponent.java` (Oslo file; `BiometricsDuplicatesDialogComponent`)
+- `app/src/main/java/org/dhis2/usescases/searchTrackEntity/adapters/SearchTeiLiveAdapter.kt` (Oslo file; `onSearchTeiModelClick` for the confirmation dialog, and a fix for a detached-view crash)
+- `app/src/main/res/values/styles.xml` (Oslo file; `BiometricsConfirmationDialog`, plus the unused `spinner` and `primaryCheckBox` styles)
+- `app/src/main/res/layout/item_search_tracked_entity.xml` (Oslo file; unused `noneOfTheAbove` variable)
+
 Technical note:
 - Search behavior is tightly coupled to the Simprints biometric app and duplicate handling. `BiometricsClient.handleIdentifyResponse()` keeps credential-linked matches even when below the confidence threshold, and the duplicate flow can branch into confirm identity, open existing TEI dashboard, or `registerLast` for new enrollment completion. `BiometricsDuplicatesDialogPresenter` resolves duplicate candidates by issuing a normal DHIS2 search on the biometrics attribute UID with the Simprints GUID list. Several files already carry `EyeSeeTea customization` comments that point to active fork behavior.
 - **Manual confirm identity only skips verification for credential-only matches (fixed 2026-09-23):** on the manual path (`SearchTEActivity` confirm dialog → `SearchTEPresenter.sendBiometricsConfirmIdentity()`), the biometrics GUID is rewritten via `searchRepository.updateAttributeValue()` — which also stores the per-TEI verification (see 2.11) — unless the selected candidate is a credential-only match. PR #279 (`[Simprints] Fix match by credential`) originally skipped it whenever `isLinkedToCredential=true`, but Simprints also sets that flag when the face matches above the threshold, so a face match on a patient with a linked NHIS card never renewed the verification. The flag is now `isCredentialOnlyMatch` (credential linked **and** confidence below `confidenceScoreFilter`), computed in `BiometricsClient.handleIdentifyResponse()` and carried through `SimprintsItemParcelable` in `BiometricsDuplicatesDialog.kt`. The bug only surfaces when SID does not return `isVerified=true` (e.g. SID `2026.2.1+167.1`); with auto-navigation (`isVerified=true`, e.g. SID `2025.4.1+147.1`) `sendAutomaticBiometricsConfirmIdentity()` always stores the verification.
@@ -310,6 +344,17 @@ Additional files carrying the customization marker (inventory addition 2026-11-1
 - `form/src/main/java/org/dhis2/form/ui/provider/inputfield/InputsForTextValueTypeProvider.kt` (Oslo file; forced save method to change the text, with debounce)
 - `commons/src/main/java/org/dhis2/commons/ui/model/ListCardUiModel.kt` (Oslo file; `subTitle`)
 
+Files added by the inventory sweep (2026-12-04, upgrade 3.5.1, task 6.4):
+- `form/src/main/java/org/dhis2/form/model/biometrics/`, `form/src/main/java/org/dhis2/form/ui/biometrics/`, `form/src/main/java/org/dhis2/form/extensions/BiometricExtensions.kt`, `form/src/main/java/org/dhis2/form/ui/provider/inputfield/BiometricsAttributeProvider.kt` (biometrics field model and Compose components)
+- `form/src/main/res/drawable/ic_bio_available_no.xml`, `form/src/main/res/drawable/ic_bio_available_yes.xml`, `form/src/main/res/drawable/ic_bio_fingerprint.xml`, `form/src/main/res/drawable/ic_bio_retry.xml`, `form/src/main/res/drawable/selector_button_round_2.xml`, `form/src/main/res/values/attrs.xml`
+- `form/src/main/java/org/dhis2/form/data/EnrollmentRepository.kt`, `form/src/main/java/org/dhis2/form/model/FieldUiModel.kt` (`isSection()` checks the type, because the biometrics model has no value type), `form/src/main/java/org/dhis2/form/ui/FieldViewModelFactory.kt`, `form/src/main/java/org/dhis2/form/ui/FieldViewModelFactoryImpl.kt` (`createBiometrics`), `form/src/main/java/org/dhis2/form/ui/FormViewFragmentFactory.kt`, `form/src/main/java/org/dhis2/form/ui/provider/inputfield/FieldProvider.kt`, `form/src/main/res/values/strings.xml`, `form/src/main/res/values/styles.xml` (Oslo files)
+- `form/src/androidTest/kotlin/org/dhis2/form/ui/provider/inputfield/BiometricsAttributeProviderTest.kt`; `form/src/test/java/org/dhis2/form/data/RulesUtilsProviderImplTest.kt` (Oslo file)
+- `app/src/main/java/org/dhis2/usescases/enrollment/FormInjector.kt`, `app/src/main/java/org/dhis2/usescases/enrollment/EnrollmentFormRepository.kt`, `app/src/main/java/org/dhis2/usescases/enrollment/EnrollmentFormRepositoryImpl.kt` (Oslo files; form listeners, `isTeiInNoOtherProgram`)
+- `app/src/main/java/org/dhis2/usescases/teiDashboard/dashboardfragments/teidata/TEIDataContracts.kt` (Oslo file; verification, registration and card refresh)
+- `app/src/main/res/layout-land/activity_dashboard_mobile.xml` (Oslo file; hidden form column and "Edit person" button)
+- `commons/src/main/java/org/dhis2/commons/Constants.java` (Oslo file; `LAST_BIOMETRICS_SESSION_ID`)
+- Call sites of the extra dashboard parameter (last biometrics session id), all Oslo files: `app/src/main/java/org/dhis2/usescases/searchTrackEntity/SearchNavigator.kt`, `app/src/main/java/org/dhis2/usescases/eventsWithoutRegistration/eventCapture/EventCaptureActivity.kt`, `app/src/main/java/org/dhis2/usescases/qrReader/QrReaderFragment.java`, `app/src/main/java/org/dhis2/usescases/teiDashboard/dashboardfragments/relationships/RelationshipFragment.kt`, `app/src/main/java/org/dhis2/utils/granularsync/SyncStatusDialogNavigator.kt`
+
 Technical note:
 - Simprints extends enrollment, TEI form, dashboard, and search-card workflows with biometric status, actions, attribute handling, and registration/verification mapping. In enrollment/TEI form the active behavior is registration, duplicate handling, and `registerLast`; verification is not driven from the form flow. In TEI dashboard there are both registration and verification flows. `TEICardMapper` preserves biometrics and NHIS rows even when other empty attributes are hidden, decorates those rows with custom markers, and derives avatar initials from first-name/last-name attributes. This looks like core product behavior, not upgrade drift.
 - **Inventory correction (2026-09-10, upgrade 3.4.2):** `ValueStoreImpl.kt` was removed from this list — its only customization (`// EyeSeeetea customization no resize`, forcing `saveFileResource(value, false)` to skip image resizing) was already dead/commented-out code, removed on 2026-03-09 (`b354b59e8`, "Remove dead custom code"), restoring the standard `saveFileResource(value, valueType == ValueType.IMAGE)` call. Confirmed via full file history — not a casualty of the 3.4.2 merge.
@@ -346,6 +391,10 @@ Supporting files in the same workflow:
 Additional files carrying the customization marker (inventory addition 2026-11-13, upgrade 3.5.0):
 - `app/src/main/java/org/dhis2/usescases/teiDashboard/dashboardfragments/teidata/TeiDataRepository.kt` (Oslo file; `updateBiometricsAttributeValueInTei`)
 
+Files added by the inventory sweep (2026-12-04, upgrade 3.5.1, task 6.4):
+- `app/src/main/java/org/dhis2/usescases/teiDashboard/dashboardfragments/teidata/TeiDataRepositoryImpl.kt` (Oslo file; `updateBiometricsAttributeValueInTei`)
+- `app/src/test/java/org/dhis2/usescases/biometrics/VerificationTest.kt`, `app/src/test/java/org/dhis2/data/biometrics/utils/VerificationTest.kt`
+
 Technical note:
 - This area covers the fork-specific path that sends data to Simprints, receives verification/identification results, and maps those results back into DHIS2 attributes and TEI state.
 - **Inventory addition (2026-09-10, upgrade 3.4.2):** `HomeRepositoryImpl.kt` carries an `init{}`-triggered cleanup of corrupted biometrics GUID attribute values (`deleteBiometricsAttributeValue`) — an embedded Simprints block inside a baseline-owned file, the same pattern `AGENTS-simprints.md` calls out explicitly. Confirmed present and unaffected across the 3.4.2 merge; was previously missing from this inventory.
@@ -370,6 +419,10 @@ Supporting files in the same workflow:
 - `app/src/main/java/org/dhis2/data/biometrics/biometricsClient/models/sid/VerificationSID.kt`
 - `app/src/main/java/org/dhis2/data/biometrics/biometricsClient/models/sid/ScannedCredentialSID.kt`
 - `app/src/test/java/org/dhis2/data/biometrics/biometricsClient/BiometricsClientTest.kt` (added 2026-09-03; 21 unit tests for `handleRegisterResponse`/`handleIdentifyResponse`/`handleVerifyResponse`/`handleConfirmIdentityResponse` — pure `Intent`→result mapping, no device needed. Was previously the fork's largest zero-coverage file, see `refactors-pending.md`)
+
+Files added by the inventory sweep (2026-12-04, upgrade 3.5.1, task 6.4):
+- `app/src/main/AndroidManifest.xml` (Oslo file; `<queries>` for `com.simprints.id`, needed to launch Simprints ID on Android 11+)
+- `app/src/main/java/org/dhis2/usescases/enrollment/EnrollmentModule.kt` (Oslo file; org unit repository and `BasicPreferenceProvider` for the enrolling org unit sent to Simprints)
 
 Technical note:
 - `BiometricsClientFactory` creates the client from the currently selected biometrics preferences, using the selected `projectId`, the current DHIS2 username, the selected `confidenceScoreFilter`, and `BuildConfig.VERSION_NAME` as `forkVersion`. If preferences are missing, it falls back to hardcoded defaults (`projectId = Ma9wi0IBdo215PKRXOf5`, username `admin`, threshold `0`). `BiometricsClient` then acts as the integration boundary with the external Simprints app: it builds metadata containing `forkVersion`, `trackedEntityInstanceId`, `enrollingOrgUnitId`, `enrollingOrgUnitName`, `userOrgUnits`, and `subjectAge`; injects the backported `versionCode=20250102` extra to force JSON responses; and converts Simprints registration, identify, verify, confirm-identity, and `registerLast` responses into DHIS2-side result models, including scanned credential propagation when present.

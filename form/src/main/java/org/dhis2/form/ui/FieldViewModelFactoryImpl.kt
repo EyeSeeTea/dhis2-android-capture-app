@@ -212,6 +212,7 @@ class FieldViewModelFactoryImpl(
             currentSection,
         )
 
+    // EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form
     override fun createBiometrics(
         id: String,
         value: String,

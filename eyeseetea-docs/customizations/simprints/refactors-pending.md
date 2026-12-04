@@ -48,6 +48,13 @@ change runtime behavior.
   - **Agreed approach (user, 2026-10-22):** keep it out of the upgrade merge commit and do it as a separate `style:` commit or PR with its own review.
   - **Not decided:** whether to also add ktlint to the fork CI afterwards.
 
+- **Unused fork code left in Oslo files** (found in the 3.5.1 inventory sweep, 2026-12-04):
+  - `SearchTEExtra.mapToJsonString()` (`app/src/main/java/org/dhis2/usescases/searchTrackEntity/SearchTEExtra.kt`) has no callers. It came with "Fix bug saving query data in bundle" (2026-01-19);
+  - the `noneOfTheAbove` variable in `app/src/main/res/layout/item_search_tracked_entity.xml` is never bound;
+  - the `spinner` and `primaryCheckBox` styles in `app/src/main/res/values/styles.xml` are not referenced.
+
+  **Scope:** each one is a needless difference from Oslo, so a possible merge conflict. No runtime behavior depends on them.
+
 ## Medium/higher risk (touches validated flows — re-evaluate before picking up)
 
 Each entry notes which validated flow it touches, so risk can be

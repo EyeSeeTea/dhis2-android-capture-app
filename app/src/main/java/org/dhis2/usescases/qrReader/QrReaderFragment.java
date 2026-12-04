@@ -200,6 +200,7 @@ public class QrReaderFragment extends FragmentGlobalAbstract implements BarcodeC
 
     @Override
     public void goToDashBoard(String uid) {
+        // EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form
         startActivity(TeiDashboardMobileActivity.intent(context,uid,null,null, null));
     }
 
