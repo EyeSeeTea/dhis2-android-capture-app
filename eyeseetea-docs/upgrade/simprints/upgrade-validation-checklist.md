@@ -16,6 +16,17 @@ This file is not for:
 - raw diff tracking
 - file-level inventories
 
+## Status: 3.5.1 upgrade
+
+Not started. When validation starts (task 8.2), replace the 3.5.0 table below with a fresh one for this round.
+
+Checks added for this round, besides the full flows:
+- Flow 10 step 8: rotate the enrollment form, opened after a biometric search, with the biometric field showing; then `registerLast` (`FormViewModel` `replay = 1`).
+- Flow 2 step 7: single-program user, program opened automatically, gets its biometrics config (task 4.2 fix).
+- Flow 10 step 1: enrollment-status and follow-up labels on search and duplicates-dialog cards (task 4.1).
+- TEI dashboard rotation in both directions (B16, task 4.4), with and without biometrics.
+- **Minified release build** (task 4.5): build `assembleSimprintsRelease` (R8 on; sign with the release key or a temporary debug signing config) and run a short pass: identify (flow 1), register with `registerLast` (flow 10), verify (flow 11), and biometrics config sync on login (flow 14). Expected: no crash and the same results as in debug. Why: Oslo 3.5.1 adds `-repackageclasses 'r8'` and drops the broad `-keep` rules (ANDROAPP-7784); the fork parses Simprints responses with Gson and the config with kotlinx.serialization, and until now the fork was only validated on debug APKs, where R8 does not run.
+
 ## Status: 3.5.0 upgrade
 
 Build under test: `3.5.0-simprints-fork-1` debug APK (built 2026-11-05 from the uncommitted merge state), Lenovo TB-X304F tablet, `simprints-dev` server. Biometric config for `1.6 Child Health` (`o5kwD20X1zR`): `full` for 2026-11-09, changed to `limited` and then `zero` for 2026-11-10 (data store `simprints/config`, restored afterwards). The Simprints app itself was not used on 2026-11-10; the flows that need it were tested by the user on 2026-11-09.
@@ -78,9 +89,11 @@ Manual flow:
 4. Open a second program without direct match but with matching capture `orgUnitGroup`.
 5. Open a third program that only falls back to `default`.
 6. Force a fixture with no `default` config present (e.g. remove/misconfigure it server-side before sync) and open any program that would fall through to `default`.
+7. Log in with a user that has access to a single program and let the app open it automatically (Oslo 3.5.1, ANDROAPP-7697). Then close and reopen the app (it opens the program again).
 
 Expected result:
 - The active config is selected in precedence order `program -> orgUnitGroup -> default`.
+- Step 7: the auto-opened program gets its own config, the same as when it is tapped in the list (check the program's mode or `projectId` in the identify log). Before the 3.5.1 fix it kept whatever config was stored, or none.
 - Downstream biometrics behavior changes with the selected program instead of staying application-global.
 - With no `default` config present, the program still opens normally (`SelectBiometricsConfig`/`ProgramViewModel.onItemClick` never blocks navigation), but biometrics config selection fails silently in the background (`SelectBiometricsConfig.getDefaultConfig()` throws, uncaught) and biometrics behavior for that program stays without an active config until metadata is re-synced with a valid `default` configured on the server.
 
@@ -209,19 +222,21 @@ Preconditions:
 - The active config enables biometrics for the tested program, in each of `full`, `limited`, and `zero` modes.
 
 Manual flow:
-1. Inspect search cards for avatar initials/title derived from name attributes, and biometric/NHIS rows staying visible when other empty attributes are hidden.
+1. Inspect search cards for avatar initials/title derived from name attributes, and biometric/NHIS rows staying visible when other empty attributes are hidden. Also check, on the normal search and on the duplicates dialog, a TEI with a completed or cancelled enrollment and one marked for follow-up: the card shows the enrollment-status and follow-up labels (3.5.1: Oslo now resolves them off the main thread, ANDROAPP-7917).
 2. Open enrollment or TEI form for the TEI and inspect available biometrics actions in `full` mode, then `limited`/`zero`.
 3. Attempt the registration flow from enrollment.
 4. Open the same TEI in dashboard and inspect available biometrics actions per mode.
 5. Attempt dashboard verification.
 6. Check landscape dashboard mode for the embedded form.
 7. Attempt `registerLast` ("Use Last Biometrics Now") twice, from a new TEI enrollment, with all mandatory attributes already filled from the search screen so the form needs no further input — press save immediately after biometric capture completes, with no other field edited first.
+8. Run a biometric search that ends in a new enrollment (no match / `userNotFound` → register), and with the enrollment form open, showing the biometric field, rotate the device portrait → landscape → portrait. Then complete `registerLast` and save.
 
 Expected result:
 - Search cards and result details reflect the configured name/biometric/NHIS attribute rules.
 - Enrollment and TEI form support registration, duplicate handling, and `registerLast`, and filter biometric fields out of the form in non-`full` modes.
 - Enrollment and TEI form do not expose a form-driven verification action.
 - Step 7's `registerLast` saves and navigates to the TEI dashboard within a few seconds of biometric capture completing, both times — this is the exact scenario that reproduced a save/navigation hang (2026-09-04, see `customization-files.md` §2.10 and `upgrade-3.4-notes.md` B6).
+- Step 8: after each rotation the biometric field is still there once, with the same value and editability (no duplicated or vanished field, no `full`-mode filter lost), and `registerLast` still saves and navigates to the dashboard. Added in 3.5.1: Oslo changed `FormViewModel.items` to `shareIn(replay = 1)` (ANDROAPP-7676), so a new collector after rotation gets the last processed list without re-running the Simprints field hooks.
 - TEI dashboard supports both registration and verification and uses verification state to drive dashboard card state; `zero` mode hides the biometrics card; `limited` mode hides registration when no biometric value exists.
 
 ### 11. Biometric Verification Persistence
