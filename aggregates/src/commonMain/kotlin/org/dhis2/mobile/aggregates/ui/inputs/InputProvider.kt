@@ -877,7 +877,6 @@ internal fun InputProvider(
                     inputText = inputData.displayValue,
                     isRequiredField = inputData.isRequired,
                     onValueChanged = {
-                        textValue = (it ?: TextFieldValue()) as TextFieldValue
                         onAction(UiAction.OnValueChanged(inputData.id, it))
                     },
                     onFocusChanged = { onAction.invoke(UiAction.OnFocusChanged(inputData.id, it)) },
