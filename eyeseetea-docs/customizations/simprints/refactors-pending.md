@@ -90,6 +90,20 @@ re-assessed against what's changed since.
   - **Not decided:** whether and how to stop persisting the placeholder. Options haven't been evaluated or agreed. Needs a real device log (`confirmIdentify` logs `guid: ...`) to confirm how the placeholder arrives.
   - **Touches:** §2.1 "Biometric Search Integration" and §2.9 "Biometric Duplicate Review And Confirm Identity". Re-validate: biometric search with no match → Enroll → save without registering → search again and confirm identity on that TEI.
 
+- **The confirm identity use cases do not implement `UseCase<R, T>`**
+  - **Problem:** `AGENTS.md` asks every use case to implement `UseCase<R, T>`, which is `suspend`. `ConfirmIdentityAutomaticallyUseCase` and `ConfirmIdentityManuallyUseCase` are plain classes because their caller, `SearchTEPresenter`, is Java.
+  - **Touches:** §2.9 "Biometric Duplicate Review And Confirm Identity".
+
+- **No confirmation dialog for a biometric result that is not on the device** (`SearchTeiLiveAdapter`)
+  - **Problem:** the card tap of an online TEI only downloads it and opens the dashboard. No `CONFIRM_IDENTITY` is sent and no verification is stored.
+  - **Not decided:** whether and how to show the dialog there.
+  - **Touches:** §2.9 "Biometric Duplicate Review And Confirm Identity".
+
+- **Automatic confirm does not store the verification of a TEI that is not on the device**
+  - **Problem:** `updateBiometricsAttributeValue` returns early because the TEI is downloaded only afterwards.
+  - **Not decided:** whether and how to store it after the download.
+  - **Touches:** §2.9 "Biometric Duplicate Review And Confirm Identity" and §2.11 "Biometric Verification Persistence".
+
 ## Explicitly not recommended
 
 Evaluated and rejected — not worth revisiting unless the underlying constraints change.

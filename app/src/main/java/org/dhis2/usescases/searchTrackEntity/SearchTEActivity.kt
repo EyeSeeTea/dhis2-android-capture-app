@@ -854,22 +854,11 @@ class SearchTEActivity :
                     Unit
                 },
                 {
-                    val isCredentialOnlyMatch =
-                        if (viewModel.sequentialSearch.value is SequentialSearch.BiometricsSearch) {
-                            val simprintsItems =
-                                (viewModel.sequentialSearch.value as SequentialSearch.BiometricsSearch).simprintsItems
-
-                            simprintsItems.find { it.guid == item.biometricsGuid() }?.isCredentialOnlyMatch
-                                ?: false
-                        } else {
-                            false
-                        }
+                    val biometricsSearch = viewModel.sequentialSearch.value as? SequentialSearch.BiometricsSearch
 
                     presenter.sendBiometricsConfirmIdentity(
-                        lastSelection!!.tei.uid,
-                        lastSelection!!.selectedEnrollment?.uid,
-                        lastSelection!!.tei.isOnline,
-                        isCredentialOnlyMatch,
+                        lastSelection!!,
+                        biometricsSearch?.simprintsItems ?: emptyList(),
                     )
                     viewModel.resetSequentialSearch()
 

@@ -12,6 +12,8 @@ import org.dhis2.commons.resources.ColorUtils
 import org.dhis2.commons.resources.ResourceManager
 import org.dhis2.data.schedulers.TestSchedulerProvider
 import org.dhis2.mobile.sync.domain.SyncStatusController
+import org.dhis2.usescases.biometrics.usecases.ConfirmIdentityAutomaticallyUseCase
+import org.dhis2.usescases.biometrics.usecases.ConfirmIdentityManuallyUseCase
 import org.dhis2.utils.analytics.AnalyticsHelper
 import org.hisp.dhis.android.core.D2
 import org.hisp.dhis.android.core.common.ObjectWithUid
@@ -48,6 +50,10 @@ class SearchTEPresenterTest {
 
     // EyeSeeTea customization - Biometric Search Integration
     private val basicPreferenceProvider: BasicPreferenceProvider = mock()
+
+    // EyeSeeTea customization - Biometric Duplicate Review And Confirm Identity
+    private val confirmIdentityAutomatically: ConfirmIdentityAutomaticallyUseCase = mock()
+    private val confirmIdentityManually: ConfirmIdentityManuallyUseCase = mock()
 
     @Before
     fun setUp() {
@@ -96,6 +102,9 @@ class SearchTEPresenterTest {
                 colorUtils,
                 // EyeSeeTea customization - Biometric Search Integration
                 basicPreferenceProvider,
+                // EyeSeeTea customization - Biometric Duplicate Review And Confirm Identity
+                confirmIdentityAutomatically,
+                confirmIdentityManually,
             )
     }
 

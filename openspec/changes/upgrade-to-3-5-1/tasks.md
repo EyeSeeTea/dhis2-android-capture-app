@@ -59,7 +59,7 @@ Commit: 6.3 is the merge commit. It contains everything from sections 1–6 exce
   - Merge leftovers and formatting drift aligned with the baseline, in their own commit "chore(simprints): drop leftovers of old merges": `viewpagerdotsindicator/build/` (235 files), the stale `values-b+es+419` and `values-prs` copies, `EyeSeeTea.md`, `android_biometrics.md` restored, plus 5 drift-only Oslo files.
   - Unused fork code recorded in `refactors-pending.md` (user decision).
 
-- [ ] 6.5 Fix F1 (notes, "Emulator validation findings"): confirm identity (automatic and manual) must not crash on a TEI that is not on the device. Take the GUID from the search result (`SearchTeiModel.biometricsGuid()`), not from the local database. Write the failing unit test first. Verify the test passes, and that automatic confirm on a TEI found online only opens its dashboard and sends `CONFIRM_IDENTITY` with its GUID.
+- [x] 6.5 Fix F1 (notes, "Emulator validation findings"): confirm identity (automatic and manual) must not crash on a TEI that is not on the device. Take the GUID from the search result (`SearchTeiModel.biometricsGuid()`), not from the local database. Write the failing unit test first. Verify the test passes, and that automatic confirm on a TEI found online only opens its dashboard and sends `CONFIRM_IDENTITY` with its GUID.
 
 ## 7. Automerge verification
 

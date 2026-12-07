@@ -231,9 +231,12 @@ None of the findings below comes from the merge: none of the files involved is c
 - **F1. Crash in automatic confirm identity on a TEI that is not on the device.**
   - **Repro:** identify returns one match with `isVerified=true` whose TEI was found online but never downloaded.
   - **Crash:** `NullPointerException` in `SearchTEPresenter.getBiometricsValueFromTEI` ← `getBiometricsAttributeValue` ← `sendAutomaticBiometricsConfirmIdentity`.
-  - **Cause:** `getBiometricsAttributeValue` reads the TEI from the local database only. The manual confirm path calls the same function.
+  - **Cause:** `getBiometricsAttributeValue` reads the TEI from the local database only. The manual confirm path called the same function, but it did not crash: a TEI that is not on the device never reaches the confirmation dialog (F4).
   - **Pre-existing:** the code is unchanged since `4ae9b53909` (2025-10).
   - **User decision: fix it in this upgrade**, as its own commit after the merge commit (task 6.5).
+  - **Fixed (2026-12-07):** the GUID comes from the search result, in `ConfirmIdentityAutomaticallyUseCase` and `ConfirmIdentityManuallyUseCase`. Checked on an emulator: automatic confirm on a TEI found online only sends `CONFIRM_IDENTITY` and opens its dashboard.
+- **F4. On a TEI that is not on the device, tapping its card skips the confirmation dialog.** The card downloads the TEI and opens the dashboard, so no `CONFIRM_IDENTITY` is sent (`SearchTeiLiveAdapter`, `isOnline` branch). Recorded in `refactors-pending.md`.
+- **F5. Automatic confirm on a TEI that is not on the device does not store the verification**, because it is saved before the TEI is downloaded (`updateBiometricsAttributeValue` returns early). Recorded in `refactors-pending.md`.
 - **F2. A result card tapped within about 1 s of the biometric results appearing opens the dashboard without the confirmation dialog.**
   - **Effect:** no `CONFIRM_IDENTITY` is sent and no verification is stored.
   - **Seen:** twice when tapping in under 1 s. Never with a 3 s wait (4 of 4).

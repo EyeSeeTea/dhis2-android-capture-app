@@ -76,6 +76,8 @@ import org.dhis2.tracker.search.domain.FetchOptionSetOptions;
 import org.dhis2.tracker.search.domain.FetchSearchParameters;
 import org.dhis2.tracker.search.domain.SearchTrackedEntities;
 import org.dhis2.ui.ThemeManager;
+import org.dhis2.usescases.biometrics.usecases.ConfirmIdentityAutomaticallyUseCase;
+import org.dhis2.usescases.biometrics.usecases.ConfirmIdentityManuallyUseCase;
 import org.dhis2.usescases.events.EventInfoProvider;
 import org.dhis2.usescases.searchTrackEntity.ui.mapper.TEICardMapper;
 import org.dhis2.usescases.tracker.TrackedEntityInstanceInfoProvider;
@@ -138,13 +140,33 @@ public class SearchTEModule {
                                                        ResourceManager resourceManager,
                                                        // EyeSeeTea customization - Biometric Search Integration
                                                        ColorUtils colorUtils,
-                                                       BasicPreferenceProvider basicPreferenceProvider) {
+                                                       BasicPreferenceProvider basicPreferenceProvider,
+                                                       // EyeSeeTea customization - Biometric Duplicate Review And Confirm Identity
+                                                       ConfirmIdentityAutomaticallyUseCase confirmIdentityAutomatically,
+                                                       ConfirmIdentityManuallyUseCase confirmIdentityManually) {
         return new SearchTEPresenter(view, d2, searchRepository, schedulerProvider,
                 analyticsHelper, initialProgram, teiType, preferenceProvider,
                 filterRepository, new DisableHomeFiltersFromSettingsApp(),
                 // EyeSeeTea customization - Biometric Search Integration
                 matomoAnalyticsController, syncStatusController, resourceManager, colorUtils,
-                basicPreferenceProvider);
+                basicPreferenceProvider,
+                // EyeSeeTea customization - Biometric Duplicate Review And Confirm Identity
+                confirmIdentityAutomatically,
+                confirmIdentityManually);
+    }
+
+    // EyeSeeTea customization - Biometric Duplicate Review And Confirm Identity
+    @Provides
+    @PerActivity
+    ConfirmIdentityAutomaticallyUseCase provideConfirmIdentityAutomaticallyUseCase(SearchRepository searchRepository) {
+        return new ConfirmIdentityAutomaticallyUseCase(searchRepository);
+    }
+
+    // EyeSeeTea customization - Biometric Duplicate Review And Confirm Identity
+    @Provides
+    @PerActivity
+    ConfirmIdentityManuallyUseCase provideConfirmIdentityManuallyUseCase(SearchRepository searchRepository) {
+        return new ConfirmIdentityManuallyUseCase(searchRepository);
     }
 
     @Provides
