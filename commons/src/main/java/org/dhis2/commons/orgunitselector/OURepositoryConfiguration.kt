@@ -62,7 +62,7 @@ class OURepositoryConfiguration(
                     orgUnitRepository.blockingGet()
 
                 is OrgUnitSelectorScope.SdsTeamScope ->
-                    getSdsOrgUnits(orgUnitSelectorScope)
+                    getSdsOrgUnits(orgUnitRepository, orgUnitSelectorScope)
             }
 
         // EyeSeeTea customization - Validate or hide orgunit by Teamprofile
@@ -107,6 +107,7 @@ class OURepositoryConfiguration(
 
     // EyeSeeTea customization - Multiple SDS org unit selection
     private fun getSdsOrgUnits(
+        orgUnitRepository: OrganisationUnitCollectionRepository,
         scope: OrgUnitSelectorScope.SdsTeamScope,
     ): List<OrganisationUnit> {
         val sdsOrgUnitLevel = 5
@@ -118,7 +119,7 @@ class OURepositoryConfiguration(
 
         val countryParent = orgUnit?.path()?.split("/")[countryLevel] ?: ""
 
-        val level5OrgUnits = d2.organisationUnitModule().organisationUnits()
+        val level5OrgUnits = orgUnitRepository
             .byLevel().eq(sdsOrgUnitLevel).withOrganisationUnitGroups().blockingGet()
             .filter { organisationUnit ->
                 organisationUnit.path()?.contains(countryParent) ?: false
