@@ -731,16 +731,13 @@ internal class DataSetTableViewModel(
                     checkValidationRulesConfiguration()
                 }
 
-            // EyeSeeTea customization - Team change request
-            val dataSetInstanceData = getDataSetInstanceData(this)
-
             CoroutineTracker.decrement()
 
             when (result) {
                 NONE -> {
                     // EyeSeeTea customization - Team change request
                     //attemptToFinish()
-                    if (dataSetInstanceData.dataSetDetails.dataSetUid == teamChangeRequestDataSet) {
+                    if (dataSetUid == teamChangeRequestDataSet) {
                         askCreateTeamChangeRequest()
                     } else {
                         attemptToFinish()
