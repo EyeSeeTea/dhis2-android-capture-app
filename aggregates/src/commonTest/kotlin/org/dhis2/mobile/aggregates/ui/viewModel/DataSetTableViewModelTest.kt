@@ -20,6 +20,7 @@ import org.dhis2.mobile.aggregates.domain.CheckCompletionStatus
 import org.dhis2.mobile.aggregates.domain.CheckValidationRulesConfiguration
 import org.dhis2.mobile.aggregates.domain.CompleteDataSet
 import org.dhis2.mobile.aggregates.domain.ComputeResizeAction
+import org.dhis2.mobile.aggregates.domain.CreateChangeTeamRequest
 import org.dhis2.mobile.aggregates.domain.GetDataSetInstanceData
 import org.dhis2.mobile.aggregates.domain.GetDataSetSectionData
 import org.dhis2.mobile.aggregates.domain.GetDataSetSectionIndicators
@@ -158,6 +159,7 @@ internal class DataSetTableViewModelTest : KoinTest {
             uiActionHandler = declareMock<UiActionHandler>()
             inputDataUiStateMapper = declareMock<InputDataUiStateMapper>()
             computeResizeAction = declareMock<ComputeResizeAction>()
+            declareMock<CreateChangeTeamRequest>()
 
             whenever(dispatcher.io).thenReturn { testDispatcher }
             whenever(dispatcher.main).thenReturn { testDispatcher }
