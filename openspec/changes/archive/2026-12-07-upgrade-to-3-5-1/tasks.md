@@ -91,7 +91,7 @@ Commit: 9.1–9.5 in one commit, "docs(simprints): close out 3.5.1 upgrade". 9.6
 - [x] 9.3 Close out `upgrade-3.5.1-notes.md`: progress, finalization and proposed reusable rules. Add to the baseline candidates: the runbook should say when to create the OpenSpec upgrade change (before Phase 2). Verify `Status: closed`.
 - [x] 9.4 Run `python3 eyeseetea-docs/scripts/check_upgrade_docs.py --client simprints`. Verify only the expected noise remains.
 - [x] 9.5 Run `npx openspec validate --specs --strict`. Verify 14/14 pass.
-- [ ] 9.6 Archive this change. Verify `npx openspec list` no longer shows it as active.
+- [x] 9.6 Archive this change. Verify `npx openspec list` no longer shows it as active.
 
 ## 10. Pull request
 
