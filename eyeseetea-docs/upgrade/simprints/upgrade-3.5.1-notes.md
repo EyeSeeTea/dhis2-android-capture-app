@@ -270,6 +270,8 @@ None of the findings below comes from the merge: none of the files involved is c
   - **The spec point is still met:** the biometric search returned a TEI that was not on the device (`PrwyzJgm9hq`), which only the DHIS2 server search can do.
   - **User decision: reword the step** to "a TEI that is not on the device yet appears in the biometric results". The spec stays as it is (task 8.4).
 
+- **F6. The app crashes when no `default` biometrics config exists** (found 2026-12-07, flow 2 step 6). Pre-existing. **User decision: record it in `refactors-pending.md`, do not fix it in this upgrade.**
+
 ## Improvements to promote to `develop-eyeseetea`
 
 - **B17. The runbook never says when to create the OpenSpec upgrade change.**
@@ -294,6 +296,10 @@ None of the findings below comes from the merge: none of the files involved is c
 - none yet
 
 ## Validation Notes
+
+- **Minified release build (2026-12-07, task 4.5 check):** `assembleSimprintsRelease` signed with the debug key, on an emulator. Login and config sync, identify, manual confirm identity, `registerLast` and verify from the dashboard work, with no crash. Upload of the new TEI not verified: the server rejected it because mandatory test fields were left empty.
+
+- **Unit tests (2026-12-07, `a25cf05b93`):** `testSimprintsDebugUnitTest testDhis2DebugUnitTest testAndroidHostTest`, kapt/KSP caches cleared and all tasks rerun: 2476 run, 2471 passed, 0 failed, 5 skipped.
 
 - build:
 - targeted tests:

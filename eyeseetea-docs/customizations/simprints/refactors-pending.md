@@ -104,6 +104,12 @@ re-assessed against what's changed since.
   - **Not decided:** whether and how to store it after the download.
   - **Touches:** §2.9 "Biometric Duplicate Review And Confirm Identity" and §2.11 "Biometric Verification Persistence".
 
+- **The app crashes when no `default` biometrics config exists** (`SelectBiometricsConfig.getDefaultConfig()`, `ProgramViewModel.onItemClick`)
+  - **Problem:** opening a program that falls through to `default`, with none configured, throws `There are not a default biometrics config` in a coroutine that does not catch it. The app crashes. The validation checklist says the program opens normally.
+  - **Scope of the problem:** server misconfiguration only. Same code before the 3.5.1 merge.
+  - **Not decided:** what the app should do instead.
+  - **Touches:** §2.2 "Biometrics Configuration Selection Per Program Or Org Unit Group".
+
 ## Explicitly not recommended
 
 Evaluated and rejected — not worth revisiting unless the underlying constraints change.
