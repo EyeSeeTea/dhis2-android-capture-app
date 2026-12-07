@@ -216,6 +216,24 @@ the inventory refers to: no action.
   follow-up labels: its `SearchTeiModel`s come from
   `searchRepositoryKt.mapTrackedEntitySearchItemResultToSearchTeiModel`, which sets them.
 
+## Automerge verification (2026-12-07)
+
+**Method:** compared with the merged baseline (`e35c657353`), at `3240b8b9e4` (merge plus cleanup, before the F1 fix). Every line the fork added or changed before the merge, in every file it touched, was looked for after it, counting occurrences. Files Oslo deleted or renamed were searched for `biometric`/`simprints`: none matched.
+
+**Result: no customization code was dropped, nothing to recover.**
+
+| Inventory section | Result |
+|---|---|
+| §1 flavor surface and build wiring | Intact. `vName` moved to `3.5.1-simprints-fork-1`. `settings.gradle.kts` takes the baseline version of the Sonatype filter |
+| §2.1, §2.3 search and mode controls | Intact. `SearchTEIViewModel` only changed to named arguments |
+| §2.2 configuration selection | Intact. The `KoinInitialization.kt` registration is now identical to the baseline |
+| §2.4–§2.8, §2.11–§2.14 | Intact |
+| §2.9 duplicates and confirm identity | Intact. `BiometricsDuplicatesDialogModule` follows the 3.5.1 constructors of `FieldViewModelFactoryImpl` and `TEICardMapper` |
+| §2.10 TEI cards, dashboard, enrollment, form | Intact. Some old marker comments were replaced by titled ones |
+| §3 out of scope | Not checked for preservation |
+
+Other differences are the leftovers removed on purpose in `a225653624`. Stale inventory paths in §2.9 and §3 are left for task 9.1.
+
 ## Emulator validation findings (2026-12-04)
 
 Flows 1, 9 and 10 were run on a phone AVD and a tablet AVD (`Pixel_Tablet_API_34`) against `simprints-dev`. The build was the uncommitted merge.

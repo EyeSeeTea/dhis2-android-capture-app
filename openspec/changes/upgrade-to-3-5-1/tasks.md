@@ -65,8 +65,8 @@ Commit: 6.3 is the merge commit. It contains everything from sections 1–6 exce
 
 Commit: one commit, "fix(simprints): recover customizations dropped by 3.5.1 automerge", only if 7.2 recovers code.
 
-- [ ] 7.1 For every file in `customization-files.md`, run `git diff develop-eyeseetea..HEAD -- <file>` (two-dot) and confirm that every documented customization line survived. Grep each file Oslo deleted or renamed for `biometric`/`simprints`. Verify there is a per-section result in the notes.
-- [ ] 7.2 Recover any customization code silently dropped in 7.1. Verify the recovered behavior with a test or a manual-checklist entry.
+- [x] 7.1 For every file in `customization-files.md`, run `git diff develop-eyeseetea..HEAD -- <file>` (two-dot) and confirm that every documented customization line survived. Grep each file Oslo deleted or renamed for `biometric`/`simprints`. Verify there is a per-section result in the notes.
+- [x] 7.2 Recover any customization code silently dropped in 7.1. Verify the recovered behavior with a test or a manual-checklist entry.
 
 ## 8. Validation
 
