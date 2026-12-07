@@ -110,6 +110,12 @@ re-assessed against what's changed since.
   - **Not decided:** what the app should do instead.
   - **Touches:** §2.2 "Biometrics Configuration Selection Per Program Or Org Unit Group".
 
+- **A biometric result card tapped right after the results appear skips the confirmation dialog**
+  - **Repro:** run a biometric search and tap a result card within about 1 s. Seen twice; never with a 3 s wait (4 of 4).
+  - **Impact:** the dashboard opens, no `CONFIRM_IDENTITY` is sent and no verification is stored.
+  - **Suspected cause (not confirmed):** `sequentialSearch` is set with `postValue` (`SearchTEIViewModel`) and read on click (`SearchTEPresenter.onSearchTEIModelClick`).
+  - **Touches:** §2.9 "Biometric Duplicate Review And Confirm Identity". Pre-existing before 3.5.1.
+
 ## Explicitly not recommended
 
 Evaluated and rejected — not worth revisiting unless the underlying constraints change.

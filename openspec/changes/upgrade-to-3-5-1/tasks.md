@@ -73,9 +73,9 @@ Commit: one commit, "fix(simprints): recover customizations dropped by 3.5.1 aut
 Commit: one commit for the checklist and notes updates.
 
 - [x] 8.1 Clear the kapt/KSP caches, then run `./gradlew testSimprintsDebugUnitTest testDhis2DebugUnitTest testAndroidHostTest` and fix regressions. Verify all tests pass in both flavors and record the counts in the notes.
-- [ ] 8.2 Manually validate the flows in `upgrade-validation-checklist.md` on an emulator. Prioritize the high-risk capabilities (#1, #2, #9, #10, #13), priority checks 4.1, 4.2 and 4.4 (a single-program user, TEI cards in search, dashboard rotation in both directions). Verify each flow has a status in the checklist.
-- [ ] 8.3 Retry `connectedSimprintsDebugAndroidTest` once. If it is still blocked by the Room identity-hash mismatch, record it as a carried-forward known issue. Verify the status is recorded.
-- [ ] 8.4 Apply the documentation decisions from the emulator validation (notes, "Emulator validation findings"):
+- [x] 8.2 Manually validate the flows in `upgrade-validation-checklist.md` on an emulator. Prioritize the high-risk capabilities (#1, #2, #9, #10, #13), priority checks 4.1, 4.2 and 4.4 (a single-program user, TEI cards in search, dashboard rotation in both directions). Verify each flow has a status in the checklist.
+- [x] 8.3 (not run, user decision 2026-12-07; recorded in the notes) Retry `connectedSimprintsDebugAndroidTest` once. If it is still blocked by the Room identity-hash mismatch, record it as a carried-forward known issue. Verify the status is recorded.
+- [x] 8.4 Apply the documentation decisions from the emulator validation (notes, "Emulator validation findings"):
   - F2: add the problem to `refactors-pending.md`, with repro and impact, and no solution.
   - F3: reword the "Credential-only match" scenario of `biometrics-duplicate-review-confirm-identity` and the flow 9 expected-result line in the checklist ("Verify", or the state of an earlier verification that is still valid).
   - Q1: reword checklist flow 1 step 5 and its expected result ("a TEI that is not on the device yet appears in the biometric results").

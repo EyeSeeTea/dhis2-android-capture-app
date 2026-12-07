@@ -297,6 +297,8 @@ None of the findings below comes from the merge: none of the files involved is c
 
 ## Validation Notes
 
+- **`connectedSimprintsDebugAndroidTest` (task 8.3): not run (user decision, 2026-12-07).** Carried forward as a known issue: blocked by a Room identity-hash mismatch in 3.4.1 / 3.4.2, root cause not found.
+
 - **Minified release build (2026-12-07, task 4.5 check):** `assembleSimprintsRelease` signed with the debug key, on an emulator. Login and config sync, identify, manual confirm identity, `registerLast` and verify from the dashboard work, with no crash. Upload of the new TEI not verified: the server rejected it because mandatory test fields were left empty.
 
 - **Unit tests (2026-12-07, `a25cf05b93`):** `testSimprintsDebugUnitTest testDhis2DebugUnitTest testAndroidHostTest`, kapt/KSP caches cleared and all tasks rerun: 2476 run, 2471 passed, 0 failed, 5 skipped.
