@@ -10,7 +10,7 @@ surviving customizations go to `customization-files.md`.
 - Base branch: `develop-eyeseetea` (`e35c657353`, Oslo 3.5.1 + SDK `1.15.1-eyeseetea-fork-1`)
 - Upgrade branch: `feature-simprints/upgrade_3.5.1`
 - Started on: 2026-12-04
-- Status: `in_progress`
+- Status: `closed`
 - Fork base: `develop-simprints@87852e02c8` (PR #346); `origin/develop-simprints` has no
   commits ahead (checked 2026-12-04, task 1.4)
 - OpenSpec change: `openspec/changes/upgrade-to-3-5-1/` (written after the merge started)
@@ -40,8 +40,8 @@ identity-hash mismatch); checklist flows 15 and 9 step 5 blocked by Simprints.
 - merge started: `yes` (11 conflicted files)
 - preclassification complete: `yes` (2026-12-04, pending user review, task 2.7)
 - easy conflicts resolved: `yes` (2026-12-04, 9 of 11; manual pending: `TEICardMapperTest.kt`, `FormViewModel.kt`)
-- manual conflicts pending: `no` (all 11 resolved 2026-12-04; priority checks 4.1–4.5 still open)
-- validation started: `no`
+- manual conflicts pending: `no` (all 11 resolved 2026-12-04; priority checks 4.1–4.5 done)
+- validation started: `yes` (done 2026-12-07, see the checklist)
 
 ## Post-merge fork identity check
 
@@ -303,13 +303,15 @@ None of the findings below comes from the merge: none of the files involved is c
 
 - **Unit tests (2026-12-07, `a25cf05b93`):** `testSimprintsDebugUnitTest testDhis2DebugUnitTest testAndroidHostTest`, kapt/KSP caches cleared and all tasks rerun: 2476 run, 2471 passed, 0 failed, 5 skipped.
 
-- build:
-- targeted tests:
-- manual flows checked:
+- **Manual flows:** see `upgrade-validation-checklist.md` ("Status: 3.5.1 upgrade").
+
+- **Docs checks (2026-12-07):** `check_upgrade_docs.py --client simprints` exits 1 with expected noise only: the list of files that still differ from `develop-eyeseetea` and the marker `avoid calls to database in recompositions` (documented in §1.3, no spec). `openspec validate --specs --strict`: 14 passed.
 
 ## Finalization
 
-- surviving customizations moved to `customization-files.md`: `no`
-- stable rules moved to `conflict-rules.md`: `no`
-- temporary notes ready to archive/remove: `no`
-- unexplained shared drift remaining: `unknown`
+- surviving customizations moved to `customization-files.md`: `yes` (task 9.1)
+- stable rules moved to `conflict-rules.md`: `no`. Proposed, still to add: B9 (flavor-copy drift check after a merge), B13 (customization tests must not assume the fork flavor) and B18 (compare the fork delta before a whole-file `--theirs`/`--ours`)
+- temporary notes ready to archive/remove: `yes`
+- unexplained shared drift remaining: `none` (§4 of `customization-files.md` is empty)
+
+Carried forward: `connectedSimprintsDebugAndroidTest` not run (task 8.3); pass with the Simprints app on a real device still pending; defects F2, F4, F5 and F6 in `refactors-pending.md`; B16 landscape fix kept in the fork.

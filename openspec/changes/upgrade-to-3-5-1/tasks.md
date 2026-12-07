@@ -86,11 +86,11 @@ Commit: one commit for the checklist and notes updates.
 
 Commit: 9.1–9.5 in one commit, "docs(simprints): close out 3.5.1 upgrade". 9.6 is its own commit, "chore(openspec): archive upgrade-to-3-5-1 change".
 
-- [ ] 9.1 Update `customization-files.md` with the surviving customizations, the new 3.5.1 file locations and any absorbed items. Verify every §2 entry points at existing files.
-- [ ] 9.2 Update `AGENTS-simprints.md`: current version `3.5.1-simprints-fork-1`, the upgrade context and the key-docs list. Verify by reading the file.
-- [ ] 9.3 Close out `upgrade-3.5.1-notes.md`: progress, finalization and proposed reusable rules. Add to the baseline candidates: the runbook should say when to create the OpenSpec upgrade change (before Phase 2). Verify `Status: closed`.
-- [ ] 9.4 Run `python3 eyeseetea-docs/scripts/check_upgrade_docs.py --client simprints`. Verify only the expected noise remains.
-- [ ] 9.5 Run `npx openspec validate --specs --strict`. Verify 14/14 pass.
+- [x] 9.1 Update `customization-files.md` with the surviving customizations, the new 3.5.1 file locations and any absorbed items. Verify every §2 entry points at existing files.
+- [x] 9.2 Update `AGENTS-simprints.md`: current version `3.5.1-simprints-fork-1`, the upgrade context and the key-docs list. Verify by reading the file.
+- [x] 9.3 Close out `upgrade-3.5.1-notes.md`: progress, finalization and proposed reusable rules. Add to the baseline candidates: the runbook should say when to create the OpenSpec upgrade change (before Phase 2). Verify `Status: closed`.
+- [x] 9.4 Run `python3 eyeseetea-docs/scripts/check_upgrade_docs.py --client simprints`. Verify only the expected noise remains.
+- [x] 9.5 Run `npx openspec validate --specs --strict`. Verify 14/14 pass.
 - [ ] 9.6 Archive this change. Verify `npx openspec list` no longer shows it as active.
 
 ## 10. Pull request

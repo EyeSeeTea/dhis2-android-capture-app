@@ -116,6 +116,13 @@ re-assessed against what's changed since.
   - **Suspected cause (not confirmed):** `sequentialSearch` is set with `postValue` (`SearchTEIViewModel`) and read on click (`SearchTEPresenter.onSearchTEIModelClick`).
   - **Touches:** §2.9 "Biometric Duplicate Review And Confirm Identity". Pre-existing before 3.5.1.
 
+- **Opening a program does not wait for the biometrics config selection** (`ProgramViewModel.onItemClick`)
+  - **Problem:** the selection is launched and the app navigates at once, so the program could start with the previous config (theoretical race, not reproduced).
+  - **Touches:** §2.2 "Biometrics Configuration Selection Per Program Or Org Unit Group".
+
+- **Unused fork code in `TEICardMapper`:** `addEnrollmentDate()` is private, never called, and still uses the blocking `formatWithEnrollmentLabel`.
+  - **Touches:** §2.10 "Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form".
+
 ## Explicitly not recommended
 
 Evaluated and rejected — not worth revisiting unless the underlying constraints change.
