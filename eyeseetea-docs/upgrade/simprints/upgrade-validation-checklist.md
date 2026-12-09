@@ -16,6 +16,39 @@ This file is not for:
 - raw diff tracking
 - file-level inventories
 
+## Status: 3.5.1 upgrade
+
+Build under test: `3.5.1-simprints-fork-1` on emulators (phone and `Pixel_Tablet_API_34`), `simprints-dev` server, 2026-12-04 and 2026-12-07. **The Simprints app itself was not used**: a pass with it on a real device is still pending. Config changes made for the checks were restored.
+
+Legend: **Verified** = every manual step of the flow was run. **Partial** = only the steps listed. **Failed** = a step does not behave as expected.
+
+| # | Flow | Status | What was verified | Still pending |
+|---|------|--------|-------------------|---------------|
+| 1 | Biometric search | Partial | Steps 1, 3-5. | Step 2 loader not observed. |
+| 2 | Config selection | Failed | Steps 1-5 (`program`, `orgUnitGroup`, `default`). | Step 6 crashes the app (pre-existing, `refactors-pending.md`). Step 7 needs a single-program user. |
+| 3 | Mode controls | Partial | `zero`: search and dashboard. `full`: covered by other flows. | `limited` beyond its selection; `zero` in enrollment. |
+| 4 | Age threshold | Partial | Below the threshold the dashboard offers no biometric action; no biometric registration in enrollment without a date of birth. | Step 1 and the `Not Applicable` state. |
+| 5 | DOB attribute | Partial | Age from the configured attribute; a missing attribute behaves as 0 months. | Two configs with two real attributes. |
+| 6 | Confidence filter | Verified | Steps 1-3, including bands `LOW` and `NONE`. | |
+| 7 | Org unit module id | Partial | Verify with offset -2 sends the level 3 org unit. | Multi org unit identify fallback. |
+| 8 | Relationship search toggle | Verified | Steps 1-3. | |
+| 9 | Duplicate review and confirm identity | Partial | Dialog, manual and automatic confirm, enrollment duplicates, confidence cases. Automatic confirm on a TEI that is not on the device (fixed in this upgrade). | A card of a TEI that is not on the device skips the dialog, and so can a tap within about 1 s of the results (`refactors-pending.md`). |
+| 10 | Cards, dashboard, enrollment, TEI form | Partial | Registration from enrollment, verify, landscape dashboard, rotation with the form open, `registerLast`, follow-up label. | Completed/cancelled card label (no such data). |
+| 11 | Verification persistence | Verified | State active when the TEI is opened again within the window. | |
+| 12 | Time windows | Partial | Verification expiry; declined registration shown and cleared (dashboard). Windows count whole minutes. | Declined or failed registration in enrollment. |
+| 13 | Data exchange and mapping | Partial | Metadata of identify, register, `registerLast`, verify and confirm identity; client `projectId` and filter; confirm identity after a no-match search with a credential. | Saving a new credential value on the TEI; step 5 (missing preferences). |
+| 14 | Config sync on login | Verified | Login downloads the config and the new values apply. | |
+| 15 | Template storage | Partial | Registration from the dashboard with a credential: 2 templates reach the server, the field is hidden and the value survives saving the form. Without a credential nothing is stored, as the spec requires a credential. | Template after enrollment and after `registerLast` from enrollment. |
+
+Minified release build: login and config sync, identify, confirm identity, `registerLast` and verify work (signed with the debug key).
+
+Checks added for this round, besides the full flows:
+- Flow 10 step 8: rotate the enrollment form, opened after a biometric search, with the biometric field showing; then `registerLast` (`FormViewModel` `replay = 1`).
+- Flow 2 step 7: single-program user, program opened automatically, gets its biometrics config (task 4.2 fix).
+- Flow 10 step 1: enrollment-status and follow-up labels on search and duplicates-dialog cards (task 4.1).
+- TEI dashboard rotation in both directions (B16, task 4.4), with and without biometrics.
+- **Minified release build** (task 4.5): build `assembleSimprintsRelease` (R8 on; sign with the release key or a temporary debug signing config) and run a short pass: identify (flow 1), register with `registerLast` (flow 10), verify (flow 11), and biometrics config sync on login (flow 14). Expected: no crash and the same results as in debug. Why: Oslo 3.5.1 adds `-repackageclasses 'r8'` and drops the broad `-keep` rules (ANDROAPP-7784); the fork parses Simprints responses with Gson and the config with kotlinx.serialization, and until now the fork was only validated on debug APKs, where R8 does not run.
+
 ## Status: 3.5.0 upgrade
 
 Build under test: `3.5.0-simprints-fork-1` debug APK (built 2026-11-05 from the uncommitted merge state), Lenovo TB-X304F tablet, `simprints-dev` server. Biometric config for `1.6 Child Health` (`o5kwD20X1zR`): `full` for 2026-11-09, changed to `limited` and then `zero` for 2026-11-10 (data store `simprints/config`, restored afterwards). The Simprints app itself was not used on 2026-11-10; the flows that need it were tested by the user on 2026-11-09.
@@ -57,13 +90,13 @@ Manual flow:
 2. Confirm the search list is hidden and a loader is shown while the Simprints app is being launched.
 3. Complete the external Simprints identify flow and return to DHIS2.
 4. Repeat the launch, but drop the app below `STARTED` while Simprints is foregrounded (e.g. lock the screen or switch apps) before returning, and confirm the previous (stale) program results are not shown once the search list reappears.
-5. Note the GUID of a TEI found via biometric search, clear the search, and manually enter that same GUID as a text value into the biometrics attribute's search field.
+5. Run a biometric identification that matches a TEI that is not on the device yet.
 
 Expected result:
 - Returned Simprints GUIDs are reused as biometrics attribute values in a DHIS2 search.
 - The search workflow continues with normal DHIS2 search results, not a disconnected local list.
 - Stale program results from before the biometric app launch are never shown on return, including after a lifecycle drop while Simprints is in the foreground.
-- Manually searching by that same GUID as text returns the identical TEI, confirming the match comes from the normal DHIS2 search index on the biometrics attribute, not a fork-only in-memory store.
+- The TEI that is not on the device yet appears in the biometric results, confirming the match comes from the normal DHIS2 search, not a fork-only in-memory store.
 
 ### 2. Biometrics Configuration Selection Per Program Or Org Unit Group
 
@@ -78,9 +111,11 @@ Manual flow:
 4. Open a second program without direct match but with matching capture `orgUnitGroup`.
 5. Open a third program that only falls back to `default`.
 6. Force a fixture with no `default` config present (e.g. remove/misconfigure it server-side before sync) and open any program that would fall through to `default`.
+7. Log in with a user that has access to a single program and let the app open it automatically (Oslo 3.5.1, ANDROAPP-7697). Then close and reopen the app (it opens the program again).
 
 Expected result:
 - The active config is selected in precedence order `program -> orgUnitGroup -> default`.
+- Step 7: the auto-opened program gets its own config, the same as when it is tapped in the list (check the program's mode or `projectId` in the identify log). Before the 3.5.1 fix it kept whatever config was stored, or none.
 - Downstream biometrics behavior changes with the selected program instead of staying application-global.
 - With no `default` config present, the program still opens normally (`SelectBiometricsConfig`/`ProgramViewModel.onItemClick` never blocks navigation), but biometrics config selection fails silently in the background (`SelectBiometricsConfig.getDefaultConfig()` throws, uncaught) and biometrics behavior for that program stays without an active config until metadata is re-synced with a valid `default` configured on the server.
 
@@ -199,7 +234,7 @@ Expected result:
 - Confirm identity returns to the correct DHIS2 continuation path and resets sequential biometric search state.
 - Enrollment duplicates allow both opening the existing TEI dashboard and continuing with `registerLast`.
 - Manual confirm identity with confidence at or above the threshold shows `Biometrics verified` on the dashboard, whether or not the candidate is linked to a credential.
-- A credential-linked candidate below the threshold stays visible and shows `Verification Failed` after manual confirm; a candidate without a credential below the threshold is not shown.
+- A credential-linked candidate below the threshold stays visible and, after manual confirm, the dashboard shows `Verify` (or an earlier verification that is still valid); a candidate without a credential below the threshold is not shown.
 - Confirm identity on a TEI whose biometrics attribute holds a `BIOMETRICS_SEARCH_` / failure placeholder or no value sends `none_selected` to Simprints, never the placeholder (unit-tested in `BiometricsClientTest`; not yet reproduced on device, see `refactors-pending.md`).
 
 ### 10. Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form
@@ -209,19 +244,21 @@ Preconditions:
 - The active config enables biometrics for the tested program, in each of `full`, `limited`, and `zero` modes.
 
 Manual flow:
-1. Inspect search cards for avatar initials/title derived from name attributes, and biometric/NHIS rows staying visible when other empty attributes are hidden.
+1. Inspect search cards for avatar initials/title derived from name attributes, and biometric/NHIS rows staying visible when other empty attributes are hidden. Also check, on the normal search and on the duplicates dialog, a TEI with a completed or cancelled enrollment and one marked for follow-up: the card shows the enrollment-status and follow-up labels (3.5.1: Oslo now resolves them off the main thread, ANDROAPP-7917).
 2. Open enrollment or TEI form for the TEI and inspect available biometrics actions in `full` mode, then `limited`/`zero`.
 3. Attempt the registration flow from enrollment.
 4. Open the same TEI in dashboard and inspect available biometrics actions per mode.
 5. Attempt dashboard verification.
 6. Check landscape dashboard mode for the embedded form.
 7. Attempt `registerLast` ("Use Last Biometrics Now") twice, from a new TEI enrollment, with all mandatory attributes already filled from the search screen so the form needs no further input — press save immediately after biometric capture completes, with no other field edited first.
+8. Run a biometric search that ends in a new enrollment (no match / `userNotFound` → register), and with the enrollment form open, showing the biometric field, rotate the device portrait → landscape → portrait. Then complete `registerLast` and save.
 
 Expected result:
 - Search cards and result details reflect the configured name/biometric/NHIS attribute rules.
 - Enrollment and TEI form support registration, duplicate handling, and `registerLast`, and filter biometric fields out of the form in non-`full` modes.
 - Enrollment and TEI form do not expose a form-driven verification action.
 - Step 7's `registerLast` saves and navigates to the TEI dashboard within a few seconds of biometric capture completing, both times — this is the exact scenario that reproduced a save/navigation hang (2026-09-04, see `customization-files.md` §2.10 and `upgrade-3.4-notes.md` B6).
+- Step 8: after each rotation the biometric field is still there once, with the same value and editability (no duplicated or vanished field, no `full`-mode filter lost), and `registerLast` still saves and navigates to the dashboard. Added in 3.5.1: Oslo changed `FormViewModel.items` to `shareIn(replay = 1)` (ANDROAPP-7676), so a new collector after rotation gets the last processed list without re-running the Simprints field hooks.
 - TEI dashboard supports both registration and verification and uses verification state to drive dashboard card state; `zero` mode hides the biometrics card; `limited` mode hides registration when no biometric value exists.
 
 ### 11. Biometric Verification Persistence

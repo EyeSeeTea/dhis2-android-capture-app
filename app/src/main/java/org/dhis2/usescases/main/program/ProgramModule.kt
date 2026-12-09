@@ -20,6 +20,7 @@ import org.dhis2.mobile.commons.providers.CustomLabelProvider
 import org.dhis2.mobile.sync.domain.SyncStatusController
 import org.dhis2.usescases.biometrics.repositories.BiometricsConfigRepository
 import org.dhis2.usescases.biometrics.usecases.SelectBiometricsConfig
+import org.dhis2.usescases.main.NavigateToSingleProgram
 import org.hisp.dhis.android.core.D2
 
 @Module
@@ -36,6 +37,7 @@ class ProgramModule(
         matomoAnalyticsController: MatomoAnalyticsController,
         filterManager: FilterManager,
         schedulerProvider: SchedulerProvider,
+        // EyeSeeTea customization - Biometrics Configuration Selection Per Program Or Org Unit Group
         selectBiometricsConfig: SelectBiometricsConfig,
     ): ProgramViewModelFactory =
         ProgramViewModelFactory(
@@ -47,6 +49,8 @@ class ProgramModule(
             filterManager,
             syncStatusController,
             schedulerProvider,
+            NavigateToSingleProgram(programRepository),
+            // EyeSeeTea customization - Biometrics Configuration Selection Per Program Or Org Unit Group
             selectBiometricsConfig,
         )
 
@@ -71,6 +75,7 @@ class ProgramModule(
             customLabelProvider,
         )
 
+    // EyeSeeTea customization - Biometrics Configuration Selection Per Program Or Org Unit Group
     @Provides
     @PerFragment
     fun biometricsConfigRepository(

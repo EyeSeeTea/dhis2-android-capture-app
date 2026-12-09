@@ -30,14 +30,9 @@ import org.dhis2.data.enrollment.EnrollmentUiDataHelper;
 import org.dhis2.data.forms.dataentry.SearchTEIRepository;
 import org.dhis2.data.forms.dataentry.SearchTEIRepositoryImpl;
 import org.dhis2.data.sorting.SearchSortingValueSetter;
-import org.dhis2.form.data.metadata.FileResourceConfiguration;
-import org.dhis2.form.data.metadata.OptionSetConfiguration;
-import org.dhis2.form.data.metadata.OrgUnitConfiguration;
 import org.dhis2.form.ui.FieldViewModelFactory;
 import org.dhis2.form.ui.FieldViewModelFactoryImpl;
 import org.dhis2.form.ui.provider.AutoCompleteProviderImpl;
-import org.dhis2.form.ui.provider.DisplayNameProvider;
-import org.dhis2.form.ui.provider.DisplayNameProviderImpl;
 import org.dhis2.form.ui.provider.HintProviderImpl;
 import org.dhis2.form.ui.provider.KeyboardActionProviderImpl;
 import org.dhis2.form.ui.provider.LegendValueProviderImpl;
@@ -81,6 +76,8 @@ import org.dhis2.tracker.search.domain.FetchOptionSetOptions;
 import org.dhis2.tracker.search.domain.FetchSearchParameters;
 import org.dhis2.tracker.search.domain.SearchTrackedEntities;
 import org.dhis2.ui.ThemeManager;
+import org.dhis2.usescases.biometrics.usecases.ConfirmIdentityAutomaticallyUseCase;
+import org.dhis2.usescases.biometrics.usecases.ConfirmIdentityManuallyUseCase;
 import org.dhis2.usescases.events.EventInfoProvider;
 import org.dhis2.usescases.searchTrackEntity.ui.mapper.TEICardMapper;
 import org.dhis2.usescases.tracker.TrackedEntityInstanceInfoProvider;
@@ -103,6 +100,7 @@ public class SearchTEModule {
     private final Context moduleContext;
     private final Map<String, List<String>> initialQuery;
     private final SyncStatusController syncStatusController;
+    // EyeSeeTea customization - Biometric Search Integration
     private final boolean fromRelationship;
 
     public SearchTEModule(SearchTEContractsModule.View view,
@@ -110,6 +108,7 @@ public class SearchTEModule {
                           String initialProgram,
                           Context context,
                           Map<String, List<String>> initialQuery,
+                          // EyeSeeTea customization - Biometric Search Integration
                           SyncStatusController syncStatusController,
                           boolean fromRelationship
     ) {
@@ -119,6 +118,7 @@ public class SearchTEModule {
         this.moduleContext = context;
         this.initialQuery = initialQuery;
         this.syncStatusController = syncStatusController;
+        // EyeSeeTea customization - Biometric Search Integration
         this.fromRelationship = fromRelationship;
     }
 
@@ -138,13 +138,35 @@ public class SearchTEModule {
                                                        FilterRepository filterRepository,
                                                        MatomoAnalyticsController matomoAnalyticsController,
                                                        ResourceManager resourceManager,
+                                                       // EyeSeeTea customization - Biometric Search Integration
                                                        ColorUtils colorUtils,
-                                                       BasicPreferenceProvider basicPreferenceProvider) {
+                                                       BasicPreferenceProvider basicPreferenceProvider,
+                                                       // EyeSeeTea customization - Biometric Duplicate Review And Confirm Identity
+                                                       ConfirmIdentityAutomaticallyUseCase confirmIdentityAutomatically,
+                                                       ConfirmIdentityManuallyUseCase confirmIdentityManually) {
         return new SearchTEPresenter(view, d2, searchRepository, schedulerProvider,
                 analyticsHelper, initialProgram, teiType, preferenceProvider,
                 filterRepository, new DisableHomeFiltersFromSettingsApp(),
+                // EyeSeeTea customization - Biometric Search Integration
                 matomoAnalyticsController, syncStatusController, resourceManager, colorUtils,
-                basicPreferenceProvider);
+                basicPreferenceProvider,
+                // EyeSeeTea customization - Biometric Duplicate Review And Confirm Identity
+                confirmIdentityAutomatically,
+                confirmIdentityManually);
+    }
+
+    // EyeSeeTea customization - Biometric Duplicate Review And Confirm Identity
+    @Provides
+    @PerActivity
+    ConfirmIdentityAutomaticallyUseCase provideConfirmIdentityAutomaticallyUseCase(SearchRepository searchRepository) {
+        return new ConfirmIdentityAutomaticallyUseCase(searchRepository);
+    }
+
+    // EyeSeeTea customization - Biometric Duplicate Review And Confirm Identity
+    @Provides
+    @PerActivity
+    ConfirmIdentityManuallyUseCase provideConfirmIdentityManuallyUseCase(SearchRepository searchRepository) {
+        return new ConfirmIdentityManuallyUseCase(searchRepository);
     }
 
     @Provides
@@ -181,6 +203,7 @@ public class SearchTEModule {
                                       ThemeManager themeManager,
                                       DateUtils dateUtils,
                                       CustomIntentRepository customIntentRepository,
+                                      // EyeSeeTea customization - Biometric Search Integration
                                       DispatcherProvider dispatcherProvider,
                                       BasicPreferenceProvider basicPreferenceProvider) {
         return new SearchRepositoryImpl(teiType,
@@ -195,6 +218,7 @@ public class SearchTEModule {
                 themeManager,
                 dateUtils,
                 customIntentRepository,
+                // EyeSeeTea customization - Biometric Search Integration
                 dispatcherProvider,
                 basicPreferenceProvider);
     }
@@ -255,17 +279,10 @@ public class SearchTEModule {
             Context context,
             D2 d2,
             ResourceManager resourceManager,
-            DhisPeriodUtils periodUtils,
             PreferenceProvider preferenceProvider
     ) {
         return new FieldViewModelFactoryImpl(
                 new HintProviderImpl(context),
-                new DisplayNameProviderImpl(
-                        new OptionSetConfiguration(d2),
-                        new OrgUnitConfiguration(d2),
-                        new FileResourceConfiguration(d2),
-                        periodUtils
-                ),
                 new UiEventTypesProviderImpl(),
                 new KeyboardActionProviderImpl(),
                 new LegendValueProviderImpl(d2, resourceManager),
@@ -341,6 +358,7 @@ public class SearchTEModule {
     @Provides
     @PerActivity
     SearchTeiViewModelFactory providesViewModelFactory(
+            // EyeSeeTea customization - Biometric Search Integration
             SearchTEContractsModule.Presenter presenter,
             SearchRepository searchRepository,
             SearchRepositoryKt searchRepositoryKt,
@@ -348,15 +366,16 @@ public class SearchTEModule {
             NetworkUtils networkUtils,
             D2 d2,
             ResourceManager resourceManager,
-            DisplayNameProvider displayNameProvider,
             FilterManager filterManager,
             ProgramConfigurationRepository programConfigurationRepository,
             SearchTrackedEntities searchTrackedEntities,
             FetchSearchParameters fetchSearchParameters,
+            // EyeSeeTea customization - Biometric Search Integration
             FetchOptionSetOptions fetchOptionSetOptions,
             BasicPreferenceProvider basicPreferenceProvider
     ) {
         return new SearchTeiViewModelFactory(
+                // EyeSeeTea customization - Biometric Search Integration
                 presenter,
                 searchRepository,
                 searchRepositoryKt,
@@ -373,10 +392,10 @@ public class SearchTEModule {
                         programConfigurationRepository
                 ),
                 resourceManager,
-                displayNameProvider,
                 filterManager,
                 searchTrackedEntities,
                 fetchSearchParameters,
+                // EyeSeeTea customization - Biometric Search Integration
                 fetchOptionSetOptions,
                 basicPreferenceProvider,
                 fromRelationship
@@ -484,20 +503,6 @@ public class SearchTEModule {
 
     @Provides
     @PerActivity
-    DisplayNameProvider provideDisplayNameProvider(
-            D2 d2,
-            DhisPeriodUtils periodUtils
-    ) {
-        return new DisplayNameProviderImpl(
-                new OptionSetConfiguration(d2),
-                new OrgUnitConfiguration(d2),
-                new FileResourceConfiguration(d2),
-                periodUtils
-        );
-    }
-
-    @Provides
-    @PerActivity
     MapDataRepository mapDataRepository(
             SearchRepositoryKt searchRepositoryKt,
             MapTeisToFeatureCollection mapTeisToFeatureCollection,
@@ -523,10 +528,9 @@ public class SearchTEModule {
     @PerActivity
     TEICardMapper provideListCardMapper(
             Context context,
-            ResourceManager resourceManager,
-            CustomLabelProvider customLabelProvider
+            ResourceManager resourceManager
     ) {
-        return new TEICardMapper(context, resourceManager, customLabelProvider);
+        return new TEICardMapper(context, resourceManager);
     }
 
     @Provides

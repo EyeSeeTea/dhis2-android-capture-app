@@ -50,6 +50,8 @@ import org.dhis2.maps.model.StageStyle;
 import org.dhis2.mobile.commons.orgunit.OrgUnitSelectorScope;
 import org.dhis2.mobile.sync.domain.SyncStatusController;
 import org.dhis2.usescases.biometrics.ui.SequentialSearch;
+import org.dhis2.usescases.biometrics.usecases.ConfirmIdentityAutomaticallyUseCase;
+import org.dhis2.usescases.biometrics.usecases.ConfirmIdentityManuallyUseCase;
 import org.dhis2.utils.analytics.AnalyticsHelper;
 import org.hisp.dhis.android.core.D2;
 import org.hisp.dhis.android.core.common.FeatureType;
@@ -57,8 +59,6 @@ import org.hisp.dhis.android.core.maintenance.D2Error;
 import org.hisp.dhis.android.core.organisationunit.OrganisationUnit;
 import org.hisp.dhis.android.core.program.Program;
 import org.hisp.dhis.android.core.program.ProgramStage;
-import org.hisp.dhis.android.core.trackedentity.TrackedEntityAttributeValue;
-import org.hisp.dhis.android.core.trackedentity.TrackedEntityInstance;
 import org.hisp.dhis.android.core.trackedentity.TrackedEntityType;
 
 import java.util.ArrayList;
@@ -107,6 +107,9 @@ public class SearchTEPresenter implements SearchTEContractsModule.Presenter {
 
     private boolean biometricsSearchStatus = false;
     private String sessionId;
+    // EyeSeeTea customization - Biometric Duplicate Review And Confirm Identity
+    private final ConfirmIdentityAutomaticallyUseCase confirmIdentityAutomatically;
+    private final ConfirmIdentityManuallyUseCase confirmIdentityManually;
 
     public SearchTEPresenter(SearchTEContractsModule.View view,
                              D2 d2,
@@ -122,7 +125,10 @@ public class SearchTEPresenter implements SearchTEContractsModule.Presenter {
                              SyncStatusController syncStatusController,
                              ResourceManager resourceManager,
                              ColorUtils colorUtils,
-                             BasicPreferenceProvider basicPreferenceProvider) {
+                             BasicPreferenceProvider basicPreferenceProvider,
+                             // EyeSeeTea customization - Biometric Duplicate Review And Confirm Identity
+                             ConfirmIdentityAutomaticallyUseCase confirmIdentityAutomatically,
+                             ConfirmIdentityManuallyUseCase confirmIdentityManually) {
         this.view = view;
         this.preferences = preferenceProvider;
         this.searchRepository = searchRepository;
@@ -142,6 +148,9 @@ public class SearchTEPresenter implements SearchTEContractsModule.Presenter {
         this.trackedEntity = searchRepository.getTrackedEntityType(trackedEntityType).blockingFirst();
         this.colorUtils = colorUtils;
         this.basicPreferenceProvider = basicPreferenceProvider;
+        // EyeSeeTea customization - Biometric Duplicate Review And Confirm Identity
+        this.confirmIdentityAutomatically = confirmIdentityAutomatically;
+        this.confirmIdentityManually = confirmIdentityManually;
     }
 
     //-----------------------------------
@@ -424,24 +433,18 @@ public class SearchTEPresenter implements SearchTEContractsModule.Presenter {
 
     // EyeSeeTea customization - Biometric Duplicate Review And Confirm Identity
     @Override
-    public void sendBiometricsConfirmIdentity(String teiUid, String enrollmentUid, boolean isOnline, boolean isCredentialOnlyMatch) {
+    public void sendBiometricsConfirmIdentity(SearchTeiModel item, List<SimprintsIdentifiedItem> simprintsItems) {
         if (sessionId != null) {
-            String guid = getBiometricsAttributeValue(teiUid);
+            String guid = confirmIdentityManually.invoke(item, simprintsItems);
 
-            if (!isCredentialOnlyMatch) {
-                searchRepository.updateAttributeValue(teiUid, biometricAttributeId, guid);
-            }
-
-            view.sendBiometricsConfirmIdentity(sessionId, guid, teiUid);
+            view.sendBiometricsConfirmIdentity(sessionId, guid, item.getTei().getUid());
         }
     }
 
     @Override
     public void sendAutomaticBiometricsConfirmIdentity(SearchTeiModel item) {
         if (sessionId != null) {
-            String guid = getBiometricsAttributeValue(item.getTei().getUid());
-
-            searchRepository.updateAttributeValue(item.getTei().getUid(), biometricAttributeId, guid);
+            String guid = confirmIdentityAutomatically.invoke(item);
 
             view.sendAutomaticBiometricsConfirmIdentity(sessionId, guid, item);
         }
@@ -484,19 +487,6 @@ public class SearchTEPresenter implements SearchTEContractsModule.Presenter {
                     item.getScannedCredential().getValue()
             );
         }
-    }
-
-    private String getBiometricsValueFromTEI(TrackedEntityInstance tei) {
-        String guid = "";
-
-        for (TrackedEntityAttributeValue att : tei.trackedEntityAttributeValues()) {
-            if (att.trackedEntityAttribute().equals(biometricAttributeId)) {
-                guid = att.value();
-                break;
-            }
-        }
-
-        return guid;
     }
 
     @Override
@@ -776,16 +766,6 @@ public class SearchTEPresenter implements SearchTEContractsModule.Presenter {
                                 @Nullable String sessionId,
                                 Boolean ageNotSupported,
                                 ScannedCredential scannedCredential);
-    }
-
-    private String getBiometricsAttributeValue(String teiUid) {
-        TrackedEntityInstance tei =
-                d2.trackedEntityModule().trackedEntityInstances()
-                        .withTrackedEntityAttributeValues().uid(teiUid).blockingGet();
-
-        String guid = getBiometricsValueFromTEI(tei);
-
-        return guid;
     }
 
 }

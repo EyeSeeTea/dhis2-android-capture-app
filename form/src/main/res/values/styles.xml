@@ -37,6 +37,7 @@
         <item name="colorControlActivated">?colorPrimary</item>
     </style>
 
+    <!-- EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form -->
     <style name="ButtonRoundedGrey" parent="Base.TextAppearance.AppCompat.Button">
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_width">wrap_content</item>

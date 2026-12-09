@@ -11,7 +11,6 @@ import org.dhis2.commons.filters.data.FilterPresenter
 import org.dhis2.commons.prefs.BasicPreferenceProvider
 import org.dhis2.commons.prefs.PreferenceProviderImpl
 import org.dhis2.commons.resources.ColorUtils
-import org.dhis2.commons.resources.DhisPeriodUtils
 import org.dhis2.commons.resources.MetadataIconProvider
 import org.dhis2.commons.resources.ResourceManager
 import org.dhis2.commons.schedulers.SchedulerProvider
@@ -21,13 +20,9 @@ import org.dhis2.data.enrollment.EnrollmentUiDataHelper
 import org.dhis2.data.forms.dataentry.SearchTEIRepository
 import org.dhis2.data.forms.dataentry.SearchTEIRepositoryImpl
 import org.dhis2.data.sorting.SearchSortingValueSetter
-import org.dhis2.form.data.metadata.FileResourceConfiguration
-import org.dhis2.form.data.metadata.OptionSetConfiguration
-import org.dhis2.form.data.metadata.OrgUnitConfiguration
 import org.dhis2.form.ui.FieldViewModelFactory
 import org.dhis2.form.ui.FieldViewModelFactoryImpl
 import org.dhis2.form.ui.provider.AutoCompleteProviderImpl
-import org.dhis2.form.ui.provider.DisplayNameProviderImpl
 import org.dhis2.form.ui.provider.HintProviderImpl
 import org.dhis2.form.ui.provider.KeyboardActionProviderImpl
 import org.dhis2.form.ui.provider.LegendValueProviderImpl
@@ -143,16 +138,9 @@ class BiometricsDuplicatesDialogModule(
         d2: D2,
         resourceManager: ResourceManager,
         colorUtils: ColorUtils,
-        periodUtils: DhisPeriodUtils,
     ): FieldViewModelFactory =
         FieldViewModelFactoryImpl(
             HintProviderImpl(context),
-            DisplayNameProviderImpl(
-                OptionSetConfiguration(d2),
-                OrgUnitConfiguration(d2),
-                FileResourceConfiguration(d2),
-                periodUtils,
-            ),
             UiEventTypesProviderImpl(),
             KeyboardActionProviderImpl(),
             LegendValueProviderImpl(d2, resourceManager),
@@ -260,8 +248,7 @@ class BiometricsDuplicatesDialogModule(
     fun provideListCardMapper(
         context: Context,
         resourceManager: ResourceManager,
-        customLabelProvider: CustomLabelProvider,
-    ): TEICardMapper = TEICardMapper(context, resourceManager, customLabelProvider)
+    ): TEICardMapper = TEICardMapper(context, resourceManager)
 
     @Provides
     fun provideDateUtils(): DateUtils = DateUtils.getInstance()

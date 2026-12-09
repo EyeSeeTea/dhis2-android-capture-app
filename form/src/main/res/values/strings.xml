@@ -75,6 +75,7 @@
     <string name="custom_intent_launch">Launch</string>
 
 
+    <!-- EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form -->
     <string name="biometrics_get">Get biometrics</string>
     <string name="biometrics_register_and_save">Enrol biometrics and save</string>
     <string name="biometrics_save_without_biometrics">Save without biometrics</string>

@@ -27,6 +27,7 @@ fun AppCompatActivity.buildEnrollmentForm(
     config: EnrollmentFormBuilderConfig,
     locationProvider: LocationProvider,
     dateEditionWarningHandler: DateEditionWarningHandler,
+    // EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form
     onFieldsLoading: (fields: List<FieldUiModel>) -> List<FieldUiModel>,
     onFieldsLoaded: (fields: List<FieldUiModel>) -> Unit,
     onFieldItemsRendered: (fieldsEmpty: Boolean) -> Unit,
@@ -49,6 +50,7 @@ fun AppCompatActivity.buildEnrollmentForm(
                     saveButton = config.saveButton,
                 )
             }
+            // EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form
         }.onFieldItemsRendered(onFieldItemsRendered)
         .onFinishDataEntry(onFinish)
         .factory(supportFragmentManager)
@@ -59,6 +61,7 @@ fun AppCompatActivity.buildEnrollmentForm(
             ),
         ).openErrorLocation(config.openErrorLocation)
         .setProgramUid(config.programUid)
+        // EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form
         .onFieldsLoadingListener(onFieldsLoading)
         .onFieldsLoadedListener(onFieldsLoaded)
         .build()

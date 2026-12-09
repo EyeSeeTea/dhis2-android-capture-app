@@ -210,7 +210,7 @@ class SearchTEActivity :
 
         binding.executePendingBindings()
 
-        binding.syncButton.visibility = if (initialProgram != null) View.VISIBLE else View.GONE
+        binding.syncButton.visibility = if (initialProgram.isNullOrEmpty()) View.GONE else View.VISIBLE
         binding.syncButton.setOnClickListener { openSyncDialog() }
 
         binding.landOpenSearchButton
@@ -347,12 +347,13 @@ class SearchTEActivity :
     }
 
     private fun openSyncDialog() {
+        val programUid = initialProgram?.takeIf { it.isNotEmpty() } ?: return
         val contextView = findViewById<View>(R.id.navigationBar)
         SyncStatusDialog
             .Builder()
             .withContext(this, null)
             .withSyncContext(
-                SyncContext.TrackerProgram(initialProgram!!),
+                SyncContext.TrackerProgram(programUid),
             ).onDismissListener(
                 object : OnDismissListener {
                     override fun onDismiss(hasChanged: Boolean) {
@@ -620,7 +621,8 @@ class SearchTEActivity :
                     }
 
                     LegacyInteractionID.ON_TEI_CLICK -> {
-                        // Eyeseetea customization, we use ON_SEARCH_TEI_MODEL_CLICK
+                        // EyeSeeTea customization - Biometric Duplicate Review And Confirm Identity
+                        // We use ON_SEARCH_TEI_MODEL_CLICK
 
                         /*val interaction = legacyInteraction as OnTeiClick
                         presenter.onTEIClick(
@@ -852,22 +854,11 @@ class SearchTEActivity :
                     Unit
                 },
                 {
-                    val isCredentialOnlyMatch =
-                        if (viewModel.sequentialSearch.value is SequentialSearch.BiometricsSearch) {
-                            val simprintsItems =
-                                (viewModel.sequentialSearch.value as SequentialSearch.BiometricsSearch).simprintsItems
-
-                            simprintsItems.find { it.guid == item.biometricsGuid() }?.isCredentialOnlyMatch
-                                ?: false
-                        } else {
-                            false
-                        }
+                    val biometricsSearch = viewModel.sequentialSearch.value as? SequentialSearch.BiometricsSearch
 
                     presenter.sendBiometricsConfirmIdentity(
-                        lastSelection!!.tei.uid,
-                        lastSelection!!.selectedEnrollment?.uid,
-                        lastSelection!!.tei.isOnline,
-                        isCredentialOnlyMatch,
+                        lastSelection!!,
+                        biometricsSearch?.simprintsItems ?: emptyList(),
                     )
                     viewModel.resetSequentialSearch()
 

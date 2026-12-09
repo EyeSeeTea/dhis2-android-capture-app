@@ -111,6 +111,7 @@ class SyncStatusDialogNavigator(
                     teiSyncType.teiUid,
                     teiSyncType.programUid,
                     teiSyncType.enrollmentUid,
+                    // EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form
                     null,
                 ).launchSyncDialog()
         } else {

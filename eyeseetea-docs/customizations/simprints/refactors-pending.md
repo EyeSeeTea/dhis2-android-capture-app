@@ -48,6 +48,13 @@ change runtime behavior.
   - **Agreed approach (user, 2026-10-22):** keep it out of the upgrade merge commit and do it as a separate `style:` commit or PR with its own review.
   - **Not decided:** whether to also add ktlint to the fork CI afterwards.
 
+- **Unused fork code left in Oslo files** (found in the 3.5.1 inventory sweep, 2026-12-04):
+  - `SearchTEExtra.mapToJsonString()` (`app/src/main/java/org/dhis2/usescases/searchTrackEntity/SearchTEExtra.kt`) has no callers. It came with "Fix bug saving query data in bundle" (2026-01-19);
+  - the `noneOfTheAbove` variable in `app/src/main/res/layout/item_search_tracked_entity.xml` is never bound;
+  - the `spinner` and `primaryCheckBox` styles in `app/src/main/res/values/styles.xml` are not referenced.
+
+  **Scope:** each one is a needless difference from Oslo, so a possible merge conflict. No runtime behavior depends on them.
+
 ## Medium/higher risk (touches validated flows — re-evaluate before picking up)
 
 Each entry notes which validated flow it touches, so risk can be
@@ -82,6 +89,39 @@ re-assessed against what's changed since.
   - **Scope of the problem:** TEIs created through the sequential search, found later as confirm-identity candidates (suspected case, not reproduced: a credential-only match). `saveToEnroll` is an Oslo file, and `BiometricsTEIRegistration` reads the placeholder to get the search session id for "link last biometrics".
   - **Not decided:** whether and how to stop persisting the placeholder. Options haven't been evaluated or agreed. Needs a real device log (`confirmIdentify` logs `guid: ...`) to confirm how the placeholder arrives.
   - **Touches:** §2.1 "Biometric Search Integration" and §2.9 "Biometric Duplicate Review And Confirm Identity". Re-validate: biometric search with no match → Enroll → save without registering → search again and confirm identity on that TEI.
+
+- **The confirm identity use cases do not implement `UseCase<R, T>`**
+  - **Problem:** `AGENTS.md` asks every use case to implement `UseCase<R, T>`, which is `suspend`. `ConfirmIdentityAutomaticallyUseCase` and `ConfirmIdentityManuallyUseCase` are plain classes because their caller, `SearchTEPresenter`, is Java.
+  - **Touches:** §2.9 "Biometric Duplicate Review And Confirm Identity".
+
+- **No confirmation dialog for a biometric result that is not on the device** (`SearchTeiLiveAdapter`)
+  - **Problem:** the card tap of an online TEI only downloads it and opens the dashboard. No `CONFIRM_IDENTITY` is sent and no verification is stored.
+  - **Not decided:** whether and how to show the dialog there.
+  - **Touches:** §2.9 "Biometric Duplicate Review And Confirm Identity".
+
+- **Automatic confirm does not store the verification of a TEI that is not on the device**
+  - **Problem:** `updateBiometricsAttributeValue` returns early because the TEI is downloaded only afterwards.
+  - **Not decided:** whether and how to store it after the download.
+  - **Touches:** §2.9 "Biometric Duplicate Review And Confirm Identity" and §2.11 "Biometric Verification Persistence".
+
+- **The app crashes when no `default` biometrics config exists** (`SelectBiometricsConfig.getDefaultConfig()`, `ProgramViewModel.onItemClick`)
+  - **Problem:** opening a program that falls through to `default`, with none configured, throws `There are not a default biometrics config` in a coroutine that does not catch it. The app crashes. The validation checklist says the program opens normally.
+  - **Scope of the problem:** server misconfiguration only. Same code before the 3.5.1 merge.
+  - **Not decided:** what the app should do instead.
+  - **Touches:** §2.2 "Biometrics Configuration Selection Per Program Or Org Unit Group".
+
+- **A biometric result card tapped right after the results appear skips the confirmation dialog**
+  - **Repro:** run a biometric search and tap a result card within about 1 s. Seen twice; never with a 3 s wait (4 of 4).
+  - **Impact:** the dashboard opens, no `CONFIRM_IDENTITY` is sent and no verification is stored.
+  - **Suspected cause (not confirmed):** `sequentialSearch` is set with `postValue` (`SearchTEIViewModel`) and read on click (`SearchTEPresenter.onSearchTEIModelClick`).
+  - **Touches:** §2.9 "Biometric Duplicate Review And Confirm Identity". Pre-existing before 3.5.1.
+
+- **Opening a program does not wait for the biometrics config selection** (`ProgramViewModel.onItemClick`)
+  - **Problem:** the selection is launched and the app navigates at once, so the program could start with the previous config (theoretical race, not reproduced).
+  - **Touches:** §2.2 "Biometrics Configuration Selection Per Program Or Org Unit Group".
+
+- **Unused fork code in `TEICardMapper`:** `addEnrollmentDate()` is private, never called, and still uses the blocking `formatWithEnrollmentLabel`.
+  - **Touches:** §2.10 "Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form".
 
 ## Explicitly not recommended
 

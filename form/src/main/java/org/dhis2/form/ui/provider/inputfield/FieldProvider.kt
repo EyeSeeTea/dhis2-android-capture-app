@@ -84,7 +84,7 @@ fun FieldProvider(
                         offset = Offset(0f, 200f),
                     )
             }.onFocusChanged {
-                if (it.isFocused && !fieldUiModel.focused) {
+                if (it.hasFocus && !fieldUiModel.focused) {
                     scope.launch {
                         fieldUiModel.onItemClick()
                         delay(10)
@@ -106,6 +106,7 @@ fun FieldProvider(
         }
     }
 
+    // EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form
     if (fieldUiModel is BiometricsAttributeUiModelImpl) {
         ProvideBiometricsAttribute(
             fieldUiModel = fieldUiModel,

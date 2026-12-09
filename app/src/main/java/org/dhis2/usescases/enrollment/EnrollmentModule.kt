@@ -24,15 +24,11 @@ import org.dhis2.data.forms.dataentry.ValueStore
 import org.dhis2.data.forms.dataentry.ValueStoreImpl
 import org.dhis2.form.data.EnrollmentRepository
 import org.dhis2.form.data.metadata.EnrollmentConfiguration
-import org.dhis2.form.data.metadata.FileResourceConfiguration
-import org.dhis2.form.data.metadata.OptionSetConfiguration
-import org.dhis2.form.data.metadata.OrgUnitConfiguration
 import org.dhis2.form.model.EnrollmentMode
 import org.dhis2.form.model.RowAction
 import org.dhis2.form.ui.FieldViewModelFactory
 import org.dhis2.form.ui.FieldViewModelFactoryImpl
 import org.dhis2.form.ui.provider.AutoCompleteProviderImpl
-import org.dhis2.form.ui.provider.DisplayNameProviderImpl
 import org.dhis2.form.ui.provider.EnrollmentFormLabelsProvider
 import org.dhis2.form.ui.provider.HintProviderImpl
 import org.dhis2.form.ui.provider.KeyboardActionProviderImpl
@@ -123,12 +119,6 @@ class EnrollmentModule(
     ): FieldViewModelFactory =
         FieldViewModelFactoryImpl(
             HintProviderImpl(context),
-            DisplayNameProviderImpl(
-                OptionSetConfiguration(d2),
-                OrgUnitConfiguration(d2),
-                FileResourceConfiguration(d2),
-                periodUtils,
-            ),
             UiEventTypesProviderImpl(),
             KeyboardActionProviderImpl(),
             LegendValueProviderImpl(d2, resourceManager),
@@ -156,6 +146,7 @@ class EnrollmentModule(
         enrollmentObjectRepository: EnrollmentObjectRepository,
         teiRepository: TrackedEntityInstanceObjectRepository,
         programRepository: ReadOnlyOneObjectRepositoryFinalImpl<Program>,
+        // EyeSeeTea customization - Simprints Data Exchange And Mapping
         orgUnitRepository: OrgUnitRepository,
         schedulerProvider: SchedulerProvider,
         enrollmentFormRepository: EnrollmentFormRepository,
@@ -164,6 +155,7 @@ class EnrollmentModule(
         eventCollectionRepository: EventCollectionRepository,
         teiAttributesProvider: TeiAttributesProvider,
         dateEditionWarningHandler: DateEditionWarningHandler,
+        // EyeSeeTea customization - Simprints Data Exchange And Mapping
         basicPreferenceProvider: BasicPreferenceProvider,
     ): EnrollmentPresenterImpl =
         EnrollmentPresenterImpl(
@@ -172,6 +164,7 @@ class EnrollmentModule(
             enrollmentObjectRepository,
             teiRepository,
             programRepository,
+            // EyeSeeTea customization - Simprints Data Exchange And Mapping
             orgUnitRepository,
             schedulerProvider,
             enrollmentFormRepository,
@@ -180,9 +173,11 @@ class EnrollmentModule(
             eventCollectionRepository,
             teiAttributesProvider,
             dateEditionWarningHandler,
+            // EyeSeeTea customization - Simprints Data Exchange And Mapping
             basicPreferenceProvider,
         )
 
+    // EyeSeeTea customization - Simprints Data Exchange And Mapping
     @Provides
     @PerActivity
     fun provideOrgUnitRepository(d2: D2): OrgUnitRepository = OrgUnitD2Repository(d2)
