@@ -28,6 +28,24 @@ independent of the data/metadata sync schedule.
 - **THEN** no scheduled purge runs until a frequency is selected again or
   the user manually triggers a purge
 
+#### Scenario: Default frequency on the OCA flavor
+- **WHEN** a metadata sync succeeds (including the one right after login)
+  and the user has never chosen a purge frequency
+- **THEN** the system stores a 30-minute purge frequency, schedules the
+  periodic purge without the user opening the sync settings screen, and the
+  sync settings screen shows "30 minutes" as the selected frequency
+
+#### Scenario: Explicit choice is kept
+- **WHEN** the user has chosen a purge frequency, Manual included
+- **THEN** later metadata syncs never replace it with the default
+
+#### Scenario: Schedule is restored after its job was cancelled
+- **WHEN** a metadata sync succeeds, the stored purge frequency is not
+  Manual, and no periodic purge is scheduled (for example after a logout
+  cancelled all background jobs)
+- **THEN** the system schedules the periodic purge again with the stored
+  frequency, and leaves an already scheduled purge untouched
+
 ### Requirement: Manual on-demand purge
 The system SHALL allow the user to trigger a retention purge on demand,
 independent of the configured schedule.

@@ -110,6 +110,29 @@ commit.
   instrumented test couldn't be executed here to observe red, but the code
   path was manually traced: before this commit the item always rendered).
 
+## 4b. OCA default: purge every 30 minutes
+
+- [x] 4b.1 Verified in the SDK fork (`1.14.2-eyeseetea-fork-4`,
+  `core/.../retention/internal/`) that the purge only selects `SYNCED`
+  records: `TrackedEntityRetentionPurger` and `EventRetentionPurger` filter
+  on `aggregatedSyncState = SYNCED` (the latter only for events without
+  enrollment), `DataValueRetentionPurger` on `getDataValuesWithState(SYNCED)`,
+  `OrphanFileResourceRetentionPurger` on `syncState = SYNCED`, and
+  `RelationshipEligibilityChecker` skips records whose relationship
+  counterpart is not synced. `DataStatePropagatorImpl` folds enrollment,
+  event, relationship and program-owner states into the TEI's
+  `aggregatedSyncState`.
+- [x] 4b.2 Added `ScheduleDefaultRetentionPurge` (`app/src/oca/`) as a
+  `PostMetadataSyncAction`, registered in the OCA flavor's
+  `PostMetadataSyncModule.kt` behind `RetentionPurgeCapability.IS_ENABLED`:
+  stores `EVERY_30_MIN` when the user never chose a period, and schedules
+  the stored period when it is not Manual and no purge is enqueued (see
+  `design.md` "Decisions").
+- [x] 4b.3 Unit tests in `app/src/testOca/.../ScheduleDefaultRetentionPurgeTest.kt`
+  cover: never chosen (stores and schedules 30 minutes), explicit Manual
+  (no write, no schedule), stored period not enqueued (reschedules), and
+  stored period already enqueued (untouched).
+
 ## 5. Documentation
 
 - [x] 5.1 Update `eyeseetea-docs/` customization-files inventories for each

@@ -25,15 +25,15 @@ This file is not a full raw diff dump. Its goal is to answer:
 
 ## Validated customization count
 
-**1 confirmed functional customization.** The `oca` flavor exists (product flavor, `applicationId`, branding, and the boilerplate DI/extension-point files every flavor must carry), and none of it diverges functionally from `develop-eyeseetea` — see §1 below for the full flavor surface and why each file is boilerplate, not a customization. The one confirmed functional customization, Synced Data Retention Purge, is entirely shared-code — see §2.1.
+**1 confirmed functional customization.** The `oca` flavor exists (product flavor, `applicationId`, branding, and the boilerplate DI/extension-point files every flavor must carry) — see §1 below for the full flavor surface. The one confirmed functional customization, Synced Data Retention Purge, is mostly shared code; its OCA-only default (purge every 30 minutes) lives in the flavor source set — see §2.1.
 
 ## 1. Direct OCA flavor surface
 
 ### 1.1 OCA flavor code
 
-All three files were created together in commit `89a61f78b "[EyeSeeTea] Add OCA flavor"`. None carries OCA-specific business logic — verified byte-for-byte against other flavors:
+All three files below were created together in commit `89a61f78b "[EyeSeeTea] Add OCA flavor"`. Only `PostMetadataSyncModule.kt` now carries OCA-specific logic (the retention purge default, §2.1); the other two are boilerplate, verified byte-for-byte against other flavors:
 
-- `app/src/oca/java/org/dhis2/di/PostMetadataSyncModule.kt` — identical to `eyeseetea`'s (empty `module { }`). Required boilerplate: every flavor source set must carry this file so `KoinInitialization` can register the `PostMetadataSyncAction` extension point unconditionally (see `eyeseetea-docs/customization-techniques.md` — T2). OCA registers no actions.
+- `app/src/oca/java/org/dhis2/di/PostMetadataSyncModule.kt` — every flavor source set must carry this file so `KoinInitialization` can register the `PostMetadataSyncAction` extension point unconditionally (see `eyeseetea-docs/customization-techniques.md` — T2). OCA registers one action, `ScheduleDefaultRetentionPurge`, for the Synced Data Retention Purge default (§2.1).
 - `app/src/oca/java/org/dhis2/utils/granularsync/GranularSyncModule.kt` — identical to `dhis2`'s (byte-for-byte, save for the license header). Required Dagger DI boilerplate every flavor must provide.
 - `app/src/oca/java/org/dhis2/usescases/main/domain/DownloadNewVersion.kt` — was copied from `dhis2` (no-Play-Services pattern: `download()`/`DownloadMethod.File`) at flavor creation, but OCA is published to Google Play. Corrected in commit `57234a04a "fix: use Play Store update flow for oca flavor"` to match `dhis2PlayServices`'s pattern (`getUrl()`/`DownloadMethod.Url`) — this is baseline distribution-driven behavior, not an OCA customization. See `eyeseetea-docs/customizations/eyeseetea/customizations-eyeseetea.md` §1.1 for the criterion.
 
@@ -46,7 +46,13 @@ All three files were created together in commit `89a61f78b "[EyeSeeTea] Add OCA 
 
 ### 2.1 Synced Data Retention Purge
 
-Spec: `openspec/specs/synced-data-retention-purge/spec.md`. Lets the app periodically shrink its local database by purging already-synced records via the SDK's `D2.retentionModule().purge()`, independent of the data/metadata sync schedule. Entirely shared code — no `app/src/oca/` files involved. Enabled on this fork by `RetentionPurgeCapability.IS_ENABLED = true` (see `sync/.../RetentionPurgeCapability.kt`); if a future fork needs it disabled, the baseline default should move back to `false` with an explicit per-fork override point (see that change's `design.md` "Decisions").
+Spec: `openspec/specs/synced-data-retention-purge/spec.md`. Lets the app periodically shrink its local database by purging already-synced records via the SDK's `D2.retentionModule().purge()`, independent of the data/metadata sync schedule. Shared code, plus the OCA-only default in the flavor source set (see "OCA flavor files" below). Enabled on this fork by `RetentionPurgeCapability.IS_ENABLED = true` (see `sync/.../RetentionPurgeCapability.kt`); if a future fork needs it disabled, the baseline default should move back to `false` with an explicit per-fork override point (see that change's `design.md` "Decisions").
+
+**OCA flavor files** (default purge period of 30 minutes):
+
+- `app/src/oca/java/org/dhis2/usescases/settings/domain/ScheduleDefaultRetentionPurge.kt` — `PostMetadataSyncAction` run by `SyncMetadata` after each successful metadata sync (login included). Stores `EVERY_30_MIN` in `TIME_RETENTION_PURGE` when the user never chose a period (Manual is stored as `0`, so an explicit choice is kept), and calls `launchRetentionPurge` when the stored period is not Manual and `getNextRetentionPurge()` is `null` (first run, or after logout's `cancelAll()`).
+- `app/src/oca/java/org/dhis2/di/PostMetadataSyncModule.kt` — registers the action above behind `RetentionPurgeCapability.IS_ENABLED`.
+- `app/src/testOca/java/org/dhis2/usescases/settings/domain/ScheduleDefaultRetentionPurgeTest.kt` — unit tests for the action.
 
 **New shared files:**
 
@@ -76,6 +82,9 @@ Spec: `openspec/specs/synced-data-retention-purge/spec.md`. Lets the app periodi
 - `app/src/main/res/values/strings.xml` — `PURGE_RETENTION`, `last_retention_purge`, `purging_retention_data`, `retention_purge_error_text`, `settingsRetentionPurge`
 
 **Known trade-offs (accepted, not blocking):**
+
+- Users upgrading from a build without the 30-minute default get it at their next successful metadata sync (periodic, or "Sync configuration now"), not on the first app open. Fresh logins get it right after the initial metadata sync.
+- With a server retention limit of 0, every synced TEI is purged every 30 minutes, including one the user has open but has not edited yet. Unsynced data is never purged (the SDK only selects `SYNCED` records).
 
 - No granular progress callback during the purge itself — the SDK does not expose intermediate progress for `retentionModule().purge()`, so the UI only shows enqueued/running/finished, not a percentage.
 - No stacktrace logging on purge failure — unlike `saveDataSyncError` for data sync, only a success/failure boolean is persisted (`LAST_RETENTION_PURGE_STATUS`).
