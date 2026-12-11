@@ -77,6 +77,37 @@ below follows that document's categories.
   redesigning to support that, only the addition of the override point
   itself. If this capability is ever proposed upstream to Oslo, the flag
   is expected to be dropped entirely (no per-fork gating needed upstream).
+- **OCA defaults the purge to every 30 minutes.** A user who never picked a
+  purge frequency gets a 30-minute periodic purge; Manual stays available
+  and an explicit choice is never overridden. Implemented as a
+  `PostMetadataSyncAction` (`ScheduleDefaultRetentionPurge`) registered in
+  the OCA flavor's `PostMetadataSyncModule.kt`, so no Oslo file is touched.
+  It runs inside `SyncMetadata`, right before the step that first schedules
+  the periodic data/metadata sync jobs after login, and mirrors that step's
+  "not scheduled" rule:
+  if `TIME_RETENTION_PURGE` is absent it stores `EVERY_30_MIN` (Manual is
+  already persisted as `0` by `LaunchSync`, so absence means "never
+  chosen"); then, if the stored period is not Manual and
+  `getNextRetentionPurge()` is `null`, it calls `launchRetentionPurge`.
+  The "not scheduled" check matters twice: logout calls `cancelAll()` but
+  keeps preferences, so the schedule must be restored on the next login;
+  and `launchRetentionPurge` uses `ExistingPeriodicWorkPolicy.UPDATE` with
+  an initial delay equal to the period, so re-enqueuing on every metadata
+  sync would keep pushing the next purge back. `SettingsRepository` keeps
+  `TIME_MANUAL` as its read fallback, so Settings never shows a schedule
+  that has not been created yet.
+  Alternatives considered: changing the `SettingsRepository` fallback to 30
+  minutes (rejected: shows a schedule that does not exist until something
+  enqueues it) and an app-start hook (rejected for now: `SyncMetadata` is
+  where the app already schedules its periodic jobs, and it runs on every
+  login). Trade-off: a user upgrading from a build without this default
+  gets the 30-minute purge at their next successful metadata sync
+  (periodic, or "Sync configuration now"), not on the first app open.
+  Safety basis: the SDK purge only selects records whose sync state is
+  `SYNCED` (TEIs by `aggregatedSyncState`, which folds in enrollments,
+  events, relationships and program owners; program events without
+  enrollment by `aggregatedSyncState`; data values and orphan file
+  resources by `syncState`), so unsynced data is never deleted.
 - **Status surfaces on the existing Sync Manager screen**, as an additional
   row alongside the existing metadata/data sync rows, not a new screen.
   Reduces UI surface and keeps the mental model ("this is a sync-adjacent
@@ -119,6 +150,13 @@ below follows that document's categories.
   it (e.g. Sentry via the worker's own crash reporting, same as other
   workers). Revisit only if time remains at the end of implementation —
   not a blocking gap for the requirements in spec.md.
+- [With the 30-minute default and a server retention limit of 0, every
+  synced TEI is deleted every 30 minutes, including one the user has open
+  on screen but has not edited yet; a later save on that screen then has no
+  parent record in the local database] → Accepted for this scope: no
+  unsynced data is lost (the purge skips anything not `SYNCED`), and the
+  limit is a server-side choice. Revisit if users report errors while
+  working on records that were downloaded and left untouched.
 - [The instrumented UI test for the new Settings row
   (`SettingsTest.shouldShowRetentionPurgeOptionWithEditablePeriod`,
   `androidTest`) could not be run in this environment: `app`'s

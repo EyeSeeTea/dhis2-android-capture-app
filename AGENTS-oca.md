@@ -3,7 +3,7 @@
 EyeSeeTea fork of the DHIS2 Android Capture app for the OCA client.
 
 - **Flavor:** `oca` (app ID: `oca.com.dhis2`)
-- **Current version:** `3.4.2-oca-fork-2`
+- **Current version:** `3.4.2-oca-fork-3`
 - **Upstream:** dhis2/dhis2-android-capture-app
 - **Baseline branch:** `develop-eyeseetea` (shared EyeSeeTea baseline, never client-specific)
 - **SDK fork:** EyeSeeTea/dhis2-android-sdk `1.14.2-eyeseetea-fork-4` (JitPack; adds the synced data retention purge and the disabled-account login fix on top of `fork-1`, which `develop-eyeseetea` uses)
@@ -31,7 +31,7 @@ Java 17 required. Gradle 8.9.3 with parallel execution.
 
 ## Customizations
 
-1 confirmed OCA-specific customization as of this writing. The `oca` flavor itself (product flavor, `applicationId`, branding, and the boilerplate DI/extension-point files every flavor must carry — `PostMetadataSyncModule.kt`, `GranularSyncModule.kt`) does not diverge functionally from `develop-eyeseetea`. See `eyeseetea-docs/customizations/oca/customization-files.md` §1 for the flavor surface inventory and §2 for the customization below.
+1 confirmed OCA-specific customization as of this writing. The `oca` flavor itself (product flavor, `applicationId`, branding, and the boilerplate DI/extension-point files every flavor must carry — `PostMetadataSyncModule.kt`, `GranularSyncModule.kt`) does not diverge functionally from `develop-eyeseetea`, except that `PostMetadataSyncModule.kt` registers the Synced Data Retention Purge's OCA default (purge every 30 minutes). See `eyeseetea-docs/customizations/oca/customization-files.md` §1 for the flavor surface inventory and §2 for the customization below.
 
 When a real business customization is confirmed for OCA, add a row here and create its spec under `openspec/specs/<capability>/spec.md`:
 
