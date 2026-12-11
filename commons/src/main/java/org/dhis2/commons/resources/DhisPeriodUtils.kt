@@ -108,7 +108,7 @@ class DhisPeriodUtils(
 
 // EyeSeeTea customization - Session format ui like in server year-nextYear
 // Base behavior: yearly periods are rendered as the start year only.
-private fun formatYearlyPeriodForSpocc(
+internal fun formatYearlyPeriodForSpocc(
     startDate: Date,
     locale: Locale,
 ): String {
