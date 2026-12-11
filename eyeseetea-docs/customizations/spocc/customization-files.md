@@ -169,10 +169,13 @@ Status: `active`
 
 Main implementation points:
 - `commons/src/main/java/org/dhis2/commons/resources/DhisPeriodUtils.kt`
+- `commons/src/main/java/org/dhis2/commons/periods/data/PeriodLabelProvider.kt`
 - `app/src/test/java/org/dhis2/data/dhislogic/DhisPeriodUtilsTest.kt`
+- `commons/src/test/java/org/dhis2/commons/periods/data/PeriodLabelProviderTest.kt`
 
 Technical note:
 - yearly period labels still differ from the baseline format and require dedicated coverage.
+- the baseline builds period labels in two classes: `DhisPeriodUtils` for stored values and lists, and `PeriodLabelProvider` for period selectors, filters and the data set header. Both must keep the SPOCC format.
 
 ### 2.8 Avoid resize images
 

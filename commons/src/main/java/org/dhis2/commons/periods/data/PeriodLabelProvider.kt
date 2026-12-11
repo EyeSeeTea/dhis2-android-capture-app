@@ -10,6 +10,7 @@ import org.dhis2.commons.periods.model.MONTH_SHORT_FORMAT
 import org.dhis2.commons.periods.model.MONTH_YEAR_FULL_FORMAT
 import org.dhis2.commons.periods.model.MONTH_YEAR_SHORT_FORMAT
 import org.dhis2.commons.periods.model.YEARLY_FORMAT
+import org.dhis2.commons.resources.formatYearlyPeriodForSpocc
 import org.hisp.dhis.android.core.period.PeriodType
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -96,11 +97,8 @@ class PeriodLabelProvider(
                 )
             }
 
-        PeriodType.Yearly ->
-            SimpleDateFormat(
-                YEARLY_FORMAT,
-                locale,
-            ).format(periodStartDate)
+        // EyeSeeTea customization - Session format ui like in server year-nextYear
+        PeriodType.Yearly -> formatYearlyPeriodForSpocc(periodStartDate, locale)
 
         else ->
             SimpleDateFormat(DAILY_TAG_FORMAT, locale).format(periodStartDate)
@@ -190,11 +188,8 @@ class PeriodLabelProvider(
                 SimpleDateFormat(MONTH_YEAR_FULL_FORMAT, locale).format(periodEndDate),
             )
 
-        PeriodType.Yearly ->
-            SimpleDateFormat(
-                YEARLY_FORMAT,
-                locale,
-            ).format(periodStartDate)
+        // EyeSeeTea customization - Session format ui like in server year-nextYear
+        PeriodType.Yearly -> formatYearlyPeriodForSpocc(periodStartDate, locale)
 
         else ->
             SimpleDateFormat(DAILY_FORMAT, locale).format(periodStartDate)
