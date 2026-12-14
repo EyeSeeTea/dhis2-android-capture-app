@@ -450,6 +450,17 @@ internal class QrReaderPresenterImpl(
 
     // SAVES READ TRACKED ENTITY INSTANCE, TRACKED ENTITY ATTRIBUTE VALUES, ENROLLMENTS, EVENTS AND RELATIONSHIPS INTO LOCAL DATABASE
     override fun download() {
+        try {
+            saveDownloadedData()
+        } catch (e: Exception) {
+            Timber.e(e, "Could not save the data read from the QR codes")
+            view?.showIdError()
+            return
+        }
+        view?.goToDashBoard(teiUid)
+    }
+
+    private fun saveDownloadedData() {
         saveTEI()
         for (i in attrJson.indices) {
             val attrArray = attrJson[i]
@@ -500,7 +511,6 @@ internal class QrReaderPresenterImpl(
         for (i in teiDataJson.indices) {
             saveTEIAttributes(teiDataJson[i])
         }
-        view!!.goToDashBoard(teiUid)
     }
 
     private fun saveTEIAttributes(attrV: JSONObject) {
