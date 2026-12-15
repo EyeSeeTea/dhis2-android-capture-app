@@ -171,9 +171,9 @@ public class QrReaderFragment extends FragmentGlobalAbstract implements BarcodeC
     }
 
     @Override
-    public void onDestroy() {
-        super.onDestroy();
-        mScannerView.pause();
+    public void onDestroyView() {
+        presenter.dispose();
+        super.onDestroyView();
     }
 
     @Override
@@ -209,6 +209,11 @@ public class QrReaderFragment extends FragmentGlobalAbstract implements BarcodeC
         bundle.putString(Constants.EVENT_UID, eventUid);
         bundle.putString(ORG_UNIT, orgUnit);
         startActivity(EventInitialActivity.class, bundle, false, false, null);
+    }
+
+    @Override
+    public void showImportError() {
+        showError(getString(R.string.qr_import_error));
     }
 
     @Override

@@ -55,6 +55,7 @@ class QRCodeGenerator(
         return d2
             .trackedEntityModule()
             .trackedEntityInstances()
+            .withProgramOwners()
             .uid(teiUid)
             .get()
             .map(

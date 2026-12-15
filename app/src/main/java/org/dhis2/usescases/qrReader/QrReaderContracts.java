@@ -48,6 +48,8 @@ public class QrReaderContracts {
         void goToEvent(String eventUid, String programId, String orgUnit);
 
         void showIdError();
+
+        void showImportError();
     }
 
     public interface Presenter {
