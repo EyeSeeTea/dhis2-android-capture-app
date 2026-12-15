@@ -55,6 +55,7 @@ class QRCodeGenerator(
         return d2
             .trackedEntityModule()
             .trackedEntityInstances()
+            .withProgramOwners()
             .uid(teiUid)
             .get()
             .map(
@@ -78,7 +79,7 @@ class QRCodeGenerator(
             ).map(
                 Function { data: List<TrackedEntityAttributeValue> ->
                     // DIVIDE ATTR QR GENERATION -> 1 QR PER 2 ATTR
-                    bitmaps = divideAttributesInQrGeneration(bitmaps, data)
+                    bitmaps = divideAttributesInQrGeneration(bitmaps, data, gson)
                     true
                 },
             ).flatMap(
@@ -93,7 +94,7 @@ class QRCodeGenerator(
             ).map(
                 Function { data: List<Enrollment> ->
                     // DIVIDE ENROLLMENT QR GENERATION -> 1 QR PER 2 ENROLLMENT
-                    bitmaps = divideEnrollmentsInQrGeneration(bitmaps, data)
+                    bitmaps = divideEnrollmentsInQrGeneration(bitmaps, data, gson)
 
                     data
                 },
@@ -730,6 +731,7 @@ class QRCodeGenerator(
 private fun divideEnrollmentsInQrGeneration(
     bitmaps: MutableList<QrViewModel>,
     data: List<Enrollment>,
+    gson: Gson,
 ): MutableList<QrViewModel> {
     val arrayListAux = ArrayList<Enrollment>()
     var count = 0
@@ -737,10 +739,10 @@ private fun divideEnrollmentsInQrGeneration(
         arrayListAux.add(data[i])
         if (count == 1) {
             count = 0
-            bitmaps.add(QrViewModel(QRjson.ENROLLMENT_JSON, Gson().toJson(arrayListAux)))
+            bitmaps.add(QrViewModel(QRjson.ENROLLMENT_JSON, gson.toJson(arrayListAux)))
             arrayListAux.clear()
         } else if (i == data.size - 1) {
-            bitmaps.add(QrViewModel(QRjson.ENROLLMENT_JSON, Gson().toJson(arrayListAux)))
+            bitmaps.add(QrViewModel(QRjson.ENROLLMENT_JSON, gson.toJson(arrayListAux)))
         } else {
             count++
         }
@@ -751,6 +753,7 @@ private fun divideEnrollmentsInQrGeneration(
 private fun divideAttributesInQrGeneration(
     bitmaps: MutableList<QrViewModel>,
     data: List<TrackedEntityAttributeValue>,
+    gson: Gson,
 ): MutableList<QrViewModel> {
     val arrayListAux = ArrayList<TrackedEntityAttributeValue>()
 
@@ -759,10 +762,10 @@ private fun divideAttributesInQrGeneration(
         arrayListAux.add(data[i])
         if (count == 1) {
             count = 0
-            bitmaps.add(QrViewModel(QRjson.ATTR_JSON, Gson().toJson(arrayListAux)))
+            bitmaps.add(QrViewModel(QRjson.ATTR_JSON, gson.toJson(arrayListAux)))
             arrayListAux.clear()
         } else if (i == data.size - 1) {
-            bitmaps.add(QrViewModel(QRjson.ATTR_JSON, Gson().toJson(arrayListAux)))
+            bitmaps.add(QrViewModel(QRjson.ATTR_JSON, gson.toJson(arrayListAux)))
         } else {
             count++
         }

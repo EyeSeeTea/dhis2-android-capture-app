@@ -255,6 +255,7 @@
     <string name="empty_tei_add">There are no events registered, click \"+\" to add a new one.</string>
     <string name="qr_data_values">Data values</string>
     <string name="info">Info</string>
+    <string name="qr_import_error">Could not import the QR data. No changes were saved.</string>
     <string name="qr_no_id_error">Could not read this Id</string>
     <string name="delete_local_data">Delete local data</string>
     <string name="dashboard_overview">Overview</string>

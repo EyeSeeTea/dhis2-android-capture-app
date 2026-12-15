@@ -348,6 +348,7 @@ dependencies {
     implementation(libs.kotlin.serialization.json)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.annotation)
+    implementation(libs.androidx.room)
     implementation(libs.androidx.cardview)
     implementation(libs.androidx.legacy.support.v4)
     implementation(libs.androidx.constraintlayout)

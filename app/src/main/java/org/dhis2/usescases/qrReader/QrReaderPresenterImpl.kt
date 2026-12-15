@@ -1,5 +1,6 @@
 package org.dhis2.usescases.qrReader
 
+import io.reactivex.Completable
 import io.reactivex.disposables.CompositeDisposable
 import io.reactivex.functions.Consumer
 import kotlinx.coroutines.runBlocking
@@ -448,204 +449,155 @@ internal class QrReaderPresenterImpl(
         this.view = view
     }
 
-    // SAVES READ TRACKED ENTITY INSTANCE, TRACKED ENTITY ATTRIBUTE VALUES, ENROLLMENTS, EVENTS AND RELATIONSHIPS INTO LOCAL DATABASE
     override fun download() {
-        saveTEI()
-        for (i in attrJson.indices) {
-            val attrArray = attrJson[i]
-            for (j in 0..<attrArray.length()) {
-                saveTrackedEntityAttributeValue(attrArray.getJSONObject(j))
-            }
+        val tei = teiJson
+        val uid = teiUid
+        if (tei == null || uid == null) {
+            view?.showIdError()
+            return
         }
 
-        /* TODO: CHANGE RELATIONSHIPS
-         for (i in relationshipsJson.indices) {
-
-           try {
-            JSONObject relationship = relationshipsJson.getJSONObject(i);
-
-
-            RelationshipModel.Builder relationshipModelBuilder;
-            relationshipModelBuilder = RelationshipModel.builder();
-
-            if (relationship.has("trackedEntityInstanceA"))
-                relationshipModelBuilder.trackedEntityInstanceA(relationship.getString("trackedEntityInstanceA"));
-            if (relationship.has("trackedEntityInstanceB"))
-                relationshipModelBuilder.trackedEntityInstanceB(relationship.getString("trackedEntityInstanceB"));
-            if (relationship.has("relationshipType"))
-                relationshipModelBuilder.relationshipType(relationship.getString("relationshipType"));
-
-            RelationshipModel relationshipModel = relationshipModelBuilder.build();
-
-            if (relationshipModel != null)
-                writeDatabase.insert(RelationshipModel.TABLE, relationshipModel.toContentValues());
-
-        } catch (Exception e) {
-            Timber.e(e);
-        }
-            }
-*/
-
-        for (i in enrollmentJson.indices) {
-            val enrollmentArray = enrollmentJson[i]
-            for (j in 0..<enrollmentArray.length()) {
-                saveEnrollment(enrollmentArray.getJSONObject(j))
-            }
-        }
-
-        for (i in eventsJson.indices) {
-            saveEvent(eventsJson[i])
-        }
-
-        for (i in teiDataJson.indices) {
-            saveTEIAttributes(teiDataJson[i])
-        }
-        view!!.goToDashBoard(teiUid)
-    }
-
-    private fun saveTEIAttributes(attrV: JSONObject) {
-        try {
-            val attrValueModelBuilder =
-                TrackedEntityDataValue.builder()
-
-            if (attrV.has("event")) attrValueModelBuilder.event(attrV.getString("event"))
-            if (attrV.has("lastUpdated")) {
-                attrValueModelBuilder.lastUpdated(
-                    DateUtils.databaseDateFormat().parse(attrV.getString("lastUpdated")),
-                )
-            }
-            if (attrV.has("dataElement")) attrValueModelBuilder.dataElement(attrV.getString("dataElement"))
-            if (attrV.has("storedBy")) attrValueModelBuilder.storedBy(attrV.getString("storedBy"))
-            if (attrV.has("value")) attrValueModelBuilder.value(attrV.getString("value"))
-            if (attrV.has("providedElsewhere")) {
-                attrValueModelBuilder.providedElsewhere(
-                    attrV
-                        .getString(
-                            "providedElsewhere",
-                        ).toBoolean(),
-                )
-            }
-
-            val attrValueModel = attrValueModelBuilder.build()
-
-            if (attrValueModel != null) {
-                val result =
+        view?.initDownload()
+        compositeDisposable.add(
+            Completable
+                .fromAction {
                     runBlocking {
-                        d2
-                            .databaseAdapter()
-                            .upsertObject(attrValueModel, TrackedEntityDataValue::class)
+                        d2.databaseAdapter().getCurrentDatabase().runQrImport {
+                            saveDownloadedData(tei)
+                        }
                     }
-                Timber.d("upsert event ${result?.name}")
-            }
-        } catch (e: JSONException) {
-            Timber.e(e)
-        } catch (e: ParseException) {
-            Timber.e(e)
-        }
+                }.subscribeOn(schedulerProvider.io())
+                .observeOn(schedulerProvider.ui())
+                .subscribe(
+                    {
+                        view?.finishDownload()
+                        view?.goToDashBoard(uid)
+                    },
+                    { error ->
+                        Timber.e(error, "Could not save the data read from the QR codes")
+                        view?.finishDownload()
+                        view?.showImportError()
+                    },
+                ),
+        )
     }
 
-    private fun saveTEI() {
-        try {
-            if (teiJson != null) {
-                val teiModelBuilder = getTrackedEntityInstanceBuilder(teiJson!!)
-                val teiModel =
-                    teiModelBuilder
-                        .deleted(false)
-                        .build()
-
-                if (teiModel != null) {
-                    runBlocking {
-                        d2.databaseAdapter().upsertObject(teiModel, TrackedEntityInstance::class)
-                    }
-                }
-            } else {
-                view!!.showIdError()
-                return
-            }
-        } catch (e: JSONException) {
-            Timber.e(e)
-        } catch (e: ParseException) {
-            Timber.e(e)
+    private suspend fun saveDownloadedData(tei: JSONObject) {
+        d2.saveQrObject(getTrackedEntityInstanceBuilder(tei).deleted(false).build())
+        saveProgramOwners(d2, tei)
+        attrJson.forEach { page ->
+            repeat(page.length()) { saveTrackedEntityAttributeValue(page.getJSONObject(it)) }
         }
+        enrollmentJson.forEach { page ->
+            repeat(page.length()) { saveEnrollment(page.getJSONObject(it)) }
+        }
+        eventsJson.forEach { saveEvent(it) }
+        teiDataJson.forEach { saveTEIAttributes(it) }
     }
 
-    private fun saveEvent(eventJson: JSONObject) {
-        try {
-            var eventBuilder =
-                Event.builder()
-            if (eventJson.has("uid")) eventBuilder.uid(eventJson.getString("uid"))
-            if (eventJson.has("created")) {
-                eventBuilder.created(
-                    DateUtils.databaseDateFormat().parse(eventJson.getString("created")),
-                )
-            }
-            if (eventJson.has("lastUpdated")) {
-                eventBuilder.lastUpdated(
-                    DateUtils.databaseDateFormat().parse(eventJson.getString("lastUpdated")),
-                )
-            }
-            if (eventJson.has("aggregatedSyncState")) {
-                eventBuilder.aggregatedSyncState(
-                    State.valueOf(eventJson.getString("aggregatedSyncState")),
-                )
-            }
-            if (eventJson.has("enrollment")) eventBuilder.enrollment(eventJson.getString("enrollment"))
-            if (eventJson.has("program")) eventBuilder.program(eventJson.getString("program"))
-            if (eventJson.has("programStage")) {
-                eventBuilder.programStage(
-                    eventJson.getString(
-                        "programStage",
-                    ),
-                )
-            }
-            if (eventJson.has("organisationUnit")) {
-                eventBuilder.organisationUnit(
-                    eventJson.getString(
-                        "organisationUnit",
-                    ),
-                )
-            }
-            if (eventJson.has("eventDate")) {
-                eventBuilder.eventDate(
-                    DateUtils.databaseDateFormat().parse(eventJson.getString("eventDate")),
-                )
-            }
-            if (eventJson.has("status")) {
-                eventBuilder.status(
-                    EventStatus.valueOf(
-                        eventJson.getString(
-                            "status",
-                        ),
-                    ),
-                )
-            }
-            if (eventJson.has("attributeOptionCombo")) {
-                eventBuilder.attributeOptionCombo(
-                    eventJson.getString("attributeOptionCombo"),
-                )
-            }
-            eventBuilder = checkEventGeometry(eventJson, eventBuilder)
-            eventBuilder = checkEventCompletedDate(eventJson, eventBuilder)
+    private suspend fun saveTEIAttributes(attrV: JSONObject) {
+        val attrValueModelBuilder =
+            TrackedEntityDataValue.builder()
 
-            if (eventJson.has("dueDate")) {
-                eventBuilder.dueDate(
-                    DateUtils.databaseDateFormat().parse(eventJson.getString("dueDate")),
-                )
-            }
-
-            val eventModel =
-                eventBuilder
-                    .deleted(false)
-                    .build()
-
-            if (eventModel != null) {
-                runBlocking { d2.databaseAdapter().upsertObject(eventModel, Event::class) }
-            }
-        } catch (e: JSONException) {
-            Timber.e(e)
-        } catch (e: ParseException) {
-            Timber.e(e)
+        if (!attrV.isNull("syncState")) {
+            attrValueModelBuilder.syncState(State.valueOf(attrV.getString("syncState")))
         }
+
+        if (attrV.has("event")) attrValueModelBuilder.event(attrV.getString("event"))
+        if (attrV.has("lastUpdated")) {
+            attrValueModelBuilder.lastUpdated(
+                DateUtils.databaseDateFormat().parse(attrV.getString("lastUpdated")),
+            )
+        }
+        if (attrV.has("dataElement")) attrValueModelBuilder.dataElement(attrV.getString("dataElement"))
+        if (attrV.has("storedBy")) attrValueModelBuilder.storedBy(attrV.getString("storedBy"))
+        if (attrV.has("value")) attrValueModelBuilder.value(attrV.getString("value"))
+        if (attrV.has("providedElsewhere")) {
+            attrValueModelBuilder.providedElsewhere(
+                attrV
+                    .getString(
+                        "providedElsewhere",
+                    ).toBoolean(),
+            )
+        }
+
+        val attrValueModel = attrValueModelBuilder.build()
+
+        d2.saveQrObject(attrValueModel)
+    }
+
+    private suspend fun saveEvent(eventJson: JSONObject) {
+        var eventBuilder =
+            Event.builder()
+        if (eventJson.has("uid")) eventBuilder.uid(eventJson.getString("uid"))
+        if (eventJson.has("created")) {
+            eventBuilder.created(
+                DateUtils.databaseDateFormat().parse(eventJson.getString("created")),
+            )
+        }
+        if (eventJson.has("lastUpdated")) {
+            eventBuilder.lastUpdated(
+                DateUtils.databaseDateFormat().parse(eventJson.getString("lastUpdated")),
+            )
+        }
+        if (!eventJson.isNull("syncState")) {
+            eventBuilder.syncState(State.valueOf(eventJson.getString("syncState")))
+        }
+        if (eventJson.has("aggregatedSyncState")) {
+            eventBuilder.aggregatedSyncState(
+                State.valueOf(eventJson.getString("aggregatedSyncState")),
+            )
+        }
+        if (eventJson.has("enrollment")) eventBuilder.enrollment(eventJson.getString("enrollment"))
+        if (eventJson.has("program")) eventBuilder.program(eventJson.getString("program"))
+        if (eventJson.has("programStage")) {
+            eventBuilder.programStage(
+                eventJson.getString(
+                    "programStage",
+                ),
+            )
+        }
+        if (eventJson.has("organisationUnit")) {
+            eventBuilder.organisationUnit(
+                eventJson.getString(
+                    "organisationUnit",
+                ),
+            )
+        }
+        if (eventJson.has("eventDate")) {
+            eventBuilder.eventDate(
+                DateUtils.databaseDateFormat().parse(eventJson.getString("eventDate")),
+            )
+        }
+        if (eventJson.has("status")) {
+            eventBuilder.status(
+                EventStatus.valueOf(
+                    eventJson.getString(
+                        "status",
+                    ),
+                ),
+            )
+        }
+        if (eventJson.has("attributeOptionCombo")) {
+            eventBuilder.attributeOptionCombo(
+                eventJson.getString("attributeOptionCombo"),
+            )
+        }
+        eventBuilder = checkEventGeometry(eventJson, eventBuilder)
+        eventBuilder = checkEventCompletedDate(eventJson, eventBuilder)
+
+        if (eventJson.has("dueDate")) {
+            eventBuilder.dueDate(
+                DateUtils.databaseDateFormat().parse(eventJson.getString("dueDate")),
+            )
+        }
+
+        val eventModel =
+            eventBuilder
+                .deleted(false)
+                .build()
+
+        d2.saveQrObject(eventModel)
     }
 
     private fun checkEventCompletedDate(
@@ -680,152 +632,141 @@ internal class QrReaderPresenterImpl(
             eventBuilder
         }
 
-    private fun saveEnrollment(enrollmentJson: JSONObject) {
-        try {
-            val enrollmentBuilder =
-                Enrollment.builder()
-            if (enrollmentJson.has("uid")) {
-                enrollmentBuilder.uid(
-                    enrollmentJson.getString(
-                        "uid",
-                    ),
-                )
-            }
-            if (enrollmentJson.has("created")) {
-                enrollmentBuilder.created(
-                    DateUtils
-                        .databaseDateFormat()
-                        .parse(enrollmentJson.getString("created")),
-                )
-            }
-            if (enrollmentJson.has("lastUpdated")) {
-                enrollmentBuilder.lastUpdated(
-                    DateUtils
-                        .databaseDateFormat()
-                        .parse(enrollmentJson.getString("lastUpdated")),
-                )
-            }
-            if (enrollmentJson.has("aggregatedSyncState")) {
-                enrollmentBuilder.aggregatedSyncState(
-                    State.valueOf(enrollmentJson.getString("aggregatedSyncState")),
-                )
-            }
-            if (enrollmentJson.has("program")) {
-                enrollmentBuilder.program(
-                    enrollmentJson.getString(
-                        "program",
-                    ),
-                )
-            }
-            if (enrollmentJson.has("followUp")) {
-                enrollmentBuilder.followUp(
-                    enrollmentJson.getBoolean("followUp"),
-                )
-            }
-            if (enrollmentJson.has("status")) {
-                enrollmentBuilder.status(
-                    EnrollmentStatus.valueOf(
-                        enrollmentJson.getString("status"),
-                    ),
-                )
-            }
-            if (enrollmentJson.has("enrollmentDate")) {
-                enrollmentBuilder.enrollmentDate(
-                    DateUtils
-                        .databaseDateFormat()
-                        .parse(enrollmentJson.getString("enrollmentDate")),
-                )
-            }
-            if (enrollmentJson.has("incidentDate")) {
-                enrollmentBuilder.incidentDate(
-                    DateUtils
-                        .databaseDateFormat()
-                        .parse(enrollmentJson.getString("incidentDate")),
-                )
-            }
-            if (enrollmentJson.has("organisationUnit")) {
-                enrollmentBuilder.organisationUnit(
-                    enrollmentJson.getString("organisationUnit"),
-                )
-            }
-            if (enrollmentJson.has("trackedEntityInstance")) {
-                enrollmentBuilder.trackedEntityInstance(
-                    enrollmentJson.getString("trackedEntityInstance"),
-                )
-            }
-            if (enrollmentJson.has("geometry")) {
-                enrollmentBuilder.geometry(
-                    Geometry
-                        .builder()
-                        .type(
-                            FeatureType.valueOf(
-                                enrollmentJson.getJSONObject("geometry").getString("type"),
-                            ),
-                        ).coordinates(
-                            enrollmentJson
-                                .getJSONObject("geometry")
-                                .getString("coordinates"),
-                        ).build(),
-                )
-            }
-
-            val enrollment =
-                enrollmentBuilder
-                    .deleted(false)
-                    .build()
-
-            if (enrollment != null) {
-                runBlocking {
-                    d2.databaseAdapter().upsertObject(enrollment, Enrollment::class)
-                }
-            }
-        } catch (e: JSONException) {
-            Timber.e(e)
-        } catch (e: ParseException) {
-            Timber.e(e)
+    private suspend fun saveEnrollment(enrollmentJson: JSONObject) {
+        val enrollmentBuilder =
+            Enrollment.builder()
+        if (enrollmentJson.has("uid")) {
+            enrollmentBuilder.uid(
+                enrollmentJson.getString(
+                    "uid",
+                ),
+            )
         }
+        if (enrollmentJson.has("created")) {
+            enrollmentBuilder.created(
+                DateUtils
+                    .databaseDateFormat()
+                    .parse(enrollmentJson.getString("created")),
+            )
+        }
+        if (enrollmentJson.has("lastUpdated")) {
+            enrollmentBuilder.lastUpdated(
+                DateUtils
+                    .databaseDateFormat()
+                    .parse(enrollmentJson.getString("lastUpdated")),
+            )
+        }
+        if (!enrollmentJson.isNull("syncState")) {
+            enrollmentBuilder.syncState(State.valueOf(enrollmentJson.getString("syncState")))
+        }
+        if (enrollmentJson.has("aggregatedSyncState")) {
+            enrollmentBuilder.aggregatedSyncState(
+                State.valueOf(enrollmentJson.getString("aggregatedSyncState")),
+            )
+        }
+        if (enrollmentJson.has("program")) {
+            enrollmentBuilder.program(
+                enrollmentJson.getString(
+                    "program",
+                ),
+            )
+        }
+        if (!enrollmentJson.isNull("attributeOptionCombo")) {
+            enrollmentBuilder.attributeOptionCombo(
+                enrollmentJson.getString("attributeOptionCombo"),
+            )
+        }
+        if (enrollmentJson.has("followUp")) {
+            enrollmentBuilder.followUp(
+                enrollmentJson.getBoolean("followUp"),
+            )
+        }
+        if (enrollmentJson.has("status")) {
+            enrollmentBuilder.status(
+                EnrollmentStatus.valueOf(
+                    enrollmentJson.getString("status"),
+                ),
+            )
+        }
+        if (enrollmentJson.has("enrollmentDate")) {
+            enrollmentBuilder.enrollmentDate(
+                DateUtils
+                    .databaseDateFormat()
+                    .parse(enrollmentJson.getString("enrollmentDate")),
+            )
+        }
+        if (enrollmentJson.has("incidentDate")) {
+            enrollmentBuilder.incidentDate(
+                DateUtils
+                    .databaseDateFormat()
+                    .parse(enrollmentJson.getString("incidentDate")),
+            )
+        }
+        if (enrollmentJson.has("organisationUnit")) {
+            enrollmentBuilder.organisationUnit(
+                enrollmentJson.getString("organisationUnit"),
+            )
+        }
+        if (enrollmentJson.has("trackedEntityInstance")) {
+            enrollmentBuilder.trackedEntityInstance(
+                enrollmentJson.getString("trackedEntityInstance"),
+            )
+        }
+        if (enrollmentJson.has("geometry")) {
+            enrollmentBuilder.geometry(
+                Geometry
+                    .builder()
+                    .type(
+                        FeatureType.valueOf(
+                            enrollmentJson.getJSONObject("geometry").getString("type"),
+                        ),
+                    ).coordinates(
+                        enrollmentJson
+                            .getJSONObject("geometry")
+                            .getString("coordinates"),
+                    ).build(),
+            )
+        }
+
+        val enrollment =
+            enrollmentBuilder
+                .deleted(false)
+                .build()
+
+        d2.saveQrObject(enrollment)
     }
 
-    private fun saveTrackedEntityAttributeValue(attrV: JSONObject) {
-        try {
-            val attrValueModelBuilder =
-                TrackedEntityAttributeValue.builder()
-            if (attrV.has("created")) {
-                attrValueModelBuilder.created(
-                    DateUtils.databaseDateFormat().parse(attrV.getString("created")),
-                )
-            }
-            if (attrV.has("lastUpdated")) {
-                attrValueModelBuilder.lastUpdated(
-                    DateUtils.databaseDateFormat().parse(attrV.getString("lastUpdated")),
-                )
-            }
-            if (attrV.has("value")) attrValueModelBuilder.value(attrV.getString("value"))
-            if (attrV.has("trackedEntityInstance")) {
-                attrValueModelBuilder.trackedEntityInstance(
-                    attrV.getString("trackedEntityInstance"),
-                )
-            }
-            if (attrV.has("trackedEntityAttribute")) {
-                attrValueModelBuilder.trackedEntityAttribute(
-                    attrV.getString("trackedEntityAttribute"),
-                )
-            }
-
-            val attrValueModel = attrValueModelBuilder.build()
-
-            if (attrValueModel != null) {
-                runBlocking {
-                    d2
-                        .databaseAdapter()
-                        .upsertObject(attrValueModel, TrackedEntityAttributeValue::class)
-                }
-            }
-        } catch (e: JSONException) {
-            Timber.e(e)
-        } catch (e: ParseException) {
-            Timber.e(e)
+    private suspend fun saveTrackedEntityAttributeValue(attrV: JSONObject) {
+        val attrValueModelBuilder =
+            TrackedEntityAttributeValue.builder()
+        if (!attrV.isNull("syncState")) {
+            attrValueModelBuilder.syncState(State.valueOf(attrV.getString("syncState")))
         }
+        if (attrV.has("created")) {
+            attrValueModelBuilder.created(
+                DateUtils.databaseDateFormat().parse(attrV.getString("created")),
+            )
+        }
+        if (attrV.has("lastUpdated")) {
+            attrValueModelBuilder.lastUpdated(
+                DateUtils.databaseDateFormat().parse(attrV.getString("lastUpdated")),
+            )
+        }
+        if (attrV.has("value")) attrValueModelBuilder.value(attrV.getString("value"))
+        if (attrV.has("trackedEntityInstance")) {
+            attrValueModelBuilder.trackedEntityInstance(
+                attrV.getString("trackedEntityInstance"),
+            )
+        }
+        if (attrV.has("trackedEntityAttribute")) {
+            attrValueModelBuilder.trackedEntityAttribute(
+                attrV.getString("trackedEntityAttribute"),
+            )
+        }
+
+        val attrValueModel = attrValueModelBuilder.build()
+
+        d2.saveQrObject(attrValueModel)
     }
 
     private fun getTrackedEntityInstanceBuilder(teiJson: JSONObject): TrackedEntityInstance.Builder {
@@ -844,6 +785,9 @@ internal class QrReaderPresenterImpl(
                     teiJson.getString("lastUpdated"),
                 ),
             )
+        }
+        if (!teiJson.isNull("syncState")) {
+            teiModelBuilder.syncState(State.valueOf(teiJson.getString("syncState")))
         }
         if (teiJson.has("aggregatedSyncState")) {
             teiModelBuilder.aggregatedSyncState(

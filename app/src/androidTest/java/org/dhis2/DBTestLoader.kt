@@ -1,6 +1,7 @@
 package org.dhis2
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import androidx.test.platform.app.InstrumentationRegistry
 import timber.log.Timber
 import java.io.File
@@ -28,9 +29,24 @@ class DBTestLoader(private val context: Context) {
 
             val output = FileOutputStream(file)
             writeExtractedFileToDisk(input, output)
+            if (BuildConfig.FLAVOR == "oca") {
+                prepareOcaFixture(file)
+            }
             Timber.d("Database copy done")
         } catch (e: IOException) {
             Timber.e(Throwable("Could not load testing database"))
+        }
+    }
+
+    // The OCA SDK added DataElement.url without changing the fixture's database version.
+    private fun prepareOcaFixture(file: File) {
+        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            val hasUrl = db.rawQuery("SELECT * FROM DataElement LIMIT 0", null).use { it.getColumnIndex("url") >= 0 }
+            if (!hasUrl) {
+                db.execSQL("ALTER TABLE DataElement ADD COLUMN url TEXT")
+                // Let Room validate the actual schema before writing its own identity.
+                db.execSQL("DROP TABLE IF EXISTS room_master_table")
+            }
         }
     }
 

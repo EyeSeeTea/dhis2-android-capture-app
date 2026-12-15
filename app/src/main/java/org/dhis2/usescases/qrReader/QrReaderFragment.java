@@ -161,6 +161,7 @@ public class QrReaderFragment extends FragmentGlobalAbstract implements BarcodeC
             ((MainActivity) getContext()).goToHome();
             Toast.makeText(getContext(), getString(R.string.camera_permission_denied), Toast.LENGTH_LONG).show();
         }
+        mScannerView.resume();
     }
 
     @Override
@@ -170,9 +171,9 @@ public class QrReaderFragment extends FragmentGlobalAbstract implements BarcodeC
     }
 
     @Override
-    public void onDestroy() {
-        super.onDestroy();
-        mScannerView.pause();
+    public void onDestroyView() {
+        presenter.dispose();
+        super.onDestroyView();
     }
 
     @Override
@@ -182,7 +183,7 @@ public class QrReaderFragment extends FragmentGlobalAbstract implements BarcodeC
     }
 
     private void initScanner() {
-        mScannerView.decodeContinuous(this);
+        mScannerView.decodeSingle(this);
     }
 
 
@@ -208,6 +209,11 @@ public class QrReaderFragment extends FragmentGlobalAbstract implements BarcodeC
         bundle.putString(Constants.EVENT_UID, eventUid);
         bundle.putString(ORG_UNIT, orgUnit);
         startActivity(EventInitialActivity.class, bundle, false, false, null);
+    }
+
+    @Override
+    public void showImportError() {
+        showError(getString(R.string.qr_import_error));
     }
 
     @Override
@@ -257,7 +263,7 @@ public class QrReaderFragment extends FragmentGlobalAbstract implements BarcodeC
                 .setMessage(message)
                 .setPositiveButton(getString(R.string.action_accept), (dialog, which) -> {
                     dialog.dismiss();
-                    mScannerView.decodeContinuous(this);
+                    mScannerView.decodeSingle(this);
                 })
                 .setNegativeButton(getString(R.string.cancel), (dialog, which) -> dialog.dismiss())
                 .show();
@@ -473,7 +479,7 @@ public class QrReaderFragment extends FragmentGlobalAbstract implements BarcodeC
                 .setMessage(message)
                 .setPositiveButton(getString(R.string.action_accept), (dialog, which) -> {
                     dialog.dismiss();
-                    mScannerView.decodeContinuous(this);
+                    mScannerView.decodeSingle(this);
                 })
                 .setNegativeButton(getString(R.string.save_qr), (dialog, which) -> {
                     presenter.downloadEventWORegistration();
