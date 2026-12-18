@@ -1,6 +1,6 @@
 # EyeSeeTea customizations (base flavor)
 
-Differences of the **eyeseetea flavor** compared to **Oslo 3.5.0**.
+Differences of the **eyeseetea flavor** compared to **Oslo 3.5.1**.
 
 ## 1. Build and configuration
 
@@ -23,7 +23,7 @@ Oslo uses the official SDK coordinates. Here the EyeSeeTea fork is used via JitP
 | Location | What |
 |----------|------|
 | `settings.gradle.kts` | DIFFERS. Logic for `dhis2.useLocalSdk` / `dhis2.sdkPath`, `includeBuild` for local SDK, module substitution for `com.github.EyeSeeTea:dhis2-android-sdk`. |
-| `gradle/libs.versions.toml` | SDK coordinates and version (`com.github.EyeSeeTea:dhis2-android-sdk`, `1.15.0-eyeseetea-fork-1`), plus EyeSeeTea app version name (`3.5.0-eyeseetea-fork-1`). |
+| `gradle/libs.versions.toml` | SDK coordinates and version (`com.github.EyeSeeTea:dhis2-android-sdk`, `1.15.1-eyeseetea-fork-1`), plus EyeSeeTea app version name (`3.5.1-eyeseetea-fork-1`). |
 | `gradle.properties` | DIFFERS. `dhis2.useLocalSdk`, `dhis2.sdkPath` (if applicable). |
 
 ### 1.3 Other build files that differ
@@ -43,7 +43,7 @@ The **eyeseetea** flavor sets app name and logo to «EyeSeeTea».
 
 ## 3. 2FA and authentication compatibility
 
-The EyeSeeTea baseline keeps compatibility with SDK login methods and error handling that include 2FA-related codes. Oslo 3.5.0 does not include these branches in the same way.
+The EyeSeeTea baseline keeps compatibility with SDK login methods and error handling that include 2FA-related codes. Oslo 3.5.1 does not include these branches in the same way.
 
 - **DomainErrorMapper.kt**: the 7 2FA codes (`INCORRECT_TWO_FACTOR_CODE`, `INCORRECT_TWO_FACTOR_CODE_TOTP`, `EMAIL_TWO_FACTOR_CODE_SENT`, `INCORRECT_TWO_FACTOR_CODE_EMAIL`, `TWO_FACTOR_MANY_SEND_ATTEMPTS`, `SMS_TWO_FACTOR_CODE_SENT`, `INCORRECT_TWO_FACTOR_CODE_SMS`) are mapped to **AuthenticationError**.
 - **D2ErrorMessageProviderImpl.kt**: those 7 codes have a branch in the `when` that returns **defaultError()**.

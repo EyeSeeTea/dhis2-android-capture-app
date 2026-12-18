@@ -484,6 +484,7 @@ class RelationshipFragment :
                 teiUid,
                 null,
                 null,
+                // EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form
                 null,
             ),
         )

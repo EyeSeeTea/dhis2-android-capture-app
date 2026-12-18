@@ -13,7 +13,7 @@ class FormSectionMapper {
         if (hasSections(items)) {
             items.forEach { item ->
                 if (item is SectionUiModelImpl) {
-                    // EyeSeeTea customization
+                    // EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form
 
                     /*    val fields = items.filterIsInstance<FieldUiModelImpl>()
                         .filter { it.programStageSection == item.uid }*/

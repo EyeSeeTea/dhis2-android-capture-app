@@ -8,8 +8,12 @@ import io.reactivex.schedulers.TestScheduler
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.dhis2.commons.filters.FilterManager
 import org.dhis2.commons.matomo.MatomoAnalyticsController
@@ -20,17 +24,25 @@ import org.dhis2.mobile.commons.featureconfig.data.FeatureConfigRepository
 import org.dhis2.mobile.commons.model.MetadataIconData
 import org.dhis2.mobile.sync.domain.SyncStatusController
 import org.dhis2.mobile.sync.model.SyncStatusData
+import org.dhis2.usescases.biometrics.BIOMETRICS_ENABLED
+import org.dhis2.usescases.biometrics.entities.BiometricsConfig
+import org.dhis2.usescases.biometrics.entities.BiometricsMode
+import org.dhis2.usescases.biometrics.repositories.BiometricsConfigRepository
 import org.dhis2.usescases.biometrics.usecases.SelectBiometricsConfig
+import org.dhis2.usescases.main.NavigateToSingleProgram
 import org.dhis2.utils.MainCoroutineScopeRule
 import org.hisp.dhis.android.core.common.State
 import org.hisp.dhis.mobile.ui.designsystem.component.ImageCardData
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.Date
@@ -56,6 +68,9 @@ class ProgramViewModelTest {
         mock {
             on { isFeatureEnable(any()) } doReturn false
         }
+    private val navigateToSingleProgram: NavigateToSingleProgram = mock()
+
+    // EyeSeeTea customization - Biometrics Configuration Selection Per Program Or Org Unit Group
     private val selectBiometricsConfig: SelectBiometricsConfig =
         mock {
             onBlocking { invoke(any()) } doReturn mock()
@@ -83,30 +98,57 @@ class ProgramViewModelTest {
                 filterManager,
                 syncStatusController,
                 schedulerProvider,
+                navigateToSingleProgram,
+                // EyeSeeTea customization - Biometrics Configuration Selection Per Program Or Org Unit Group
                 selectBiometricsConfig,
             )
     }
 
     @Test
-    fun `Should initialize program list`() {
-        val programs = listOf(programViewModel())
-        val programsFlowable = Flowable.just(programs)
-        val filterProcessor: FlowableProcessor<FilterManager> = PublishProcessor.create()
+    fun `Should initialize program list`() =
+        runTest {
+            val programs = listOf(programViewModel(), dataSetViewModel())
+            val programsFlowable = Flowable.just(programs)
+            val filterProcessor: FlowableProcessor<FilterManager> = PublishProcessor.create()
 
-        val syncStatusData = SyncStatusData(true)
-        val filterManagerFlowable = Flowable.just(filterManager).startWith(filterProcessor)
+            val syncStatusData = SyncStatusData(true)
+            val filterManagerFlowable = Flowable.just(filterManager).startWith(filterProcessor)
 
-        whenever(filterManager.asFlowable()) doReturn filterManagerFlowable
+            whenever(filterManager.asFlowable()) doReturn filterManagerFlowable
+            whenever(navigateToSingleProgram.invoke(2)) doReturn Result.success(false)
+            whenever(
+                syncStatusController.observeDownloadProcess(),
+            ) doReturn MutableStateFlow(syncStatusData)
+            whenever(programRepository.homeItems(any())) doReturn programsFlowable
 
-        whenever(
-            syncStatusController.observeDownloadProcess(),
-        ) doReturn MutableStateFlow(syncStatusData)
-        whenever(programRepository.homeItems(any())) doReturn programsFlowable
+            presenter.init()
+            verify(view, times(0)).navigateTo(programs[0])
+            verify(view, times(0)).navigateTo(programs[1])
+            verify(programRepository).clearCache()
+            assertTrue(presenter.programs.value?.isNotEmpty() == true)
+        }
 
-        presenter.init()
-        verify(programRepository).clearCache()
-        assertTrue(presenter.programs.value?.isNotEmpty() == true)
-    }
+    @Test
+    fun `Should navigate to single program`() =
+        runTest {
+            val programs = listOf(programViewModel())
+            val programsFlowable = Flowable.just(programs)
+            val filterProcessor: FlowableProcessor<FilterManager> = PublishProcessor.create()
+
+            val syncStatusData = SyncStatusData(true)
+            val filterManagerFlowable = Flowable.just(filterManager).startWith(filterProcessor)
+
+            whenever(filterManager.asFlowable()) doReturn filterManagerFlowable
+            whenever(navigateToSingleProgram.invoke(1)) doReturn Result.success(true)
+
+            whenever(
+                syncStatusController.observeDownloadProcess(),
+            ) doReturn MutableStateFlow(syncStatusData)
+            whenever(programRepository.homeItems(any())) doReturn programsFlowable
+
+            presenter.init()
+            verify(view).navigateTo(programs.first())
+        }
 
     @Test
     fun `Should show sync dialog when sync image is clicked`() {
@@ -199,4 +241,78 @@ class ProgramViewModelTest {
             lastUpdated = Date(),
             filtersAreActive = false,
         )
+
+    // EyeSeeTea customization - Biometrics Configuration Selection Per Program Or Org Unit Group
+    @Test
+    fun `selects the biometrics config of the only program when it is opened automatically`() =
+        runTest {
+            assumeTrue("Biometrics is only enabled in the simprints flavor", BIOMETRICS_ENABLED)
+            val program = programViewModel()
+            val programConfig = biometricsConfig(program = program.uid, orgUnitGroup = null)
+            val biometricsConfigRepository =
+                FakeBiometricsConfigRepository(
+                    configs = listOf(biometricsConfig(program = null, orgUnitGroup = "default"), programConfig),
+                )
+            val viewModel = programViewModelWith(SelectBiometricsConfig(biometricsConfigRepository))
+            whenever(filterManager.asFlowable()) doReturn Flowable.just(filterManager)
+            whenever(navigateToSingleProgram.invoke(1)) doReturn Result.success(true)
+            whenever(syncStatusController.observeDownloadProcess()) doReturn MutableStateFlow(SyncStatusData(true))
+            whenever(programRepository.homeItems(any())) doReturn Flowable.just(listOf(program))
+
+            viewModel.init()
+
+            assertEquals(programConfig, biometricsConfigRepository.selectedConfig)
+        }
+
+    private fun programViewModelWith(selectBiometricsConfig: SelectBiometricsConfig) =
+        ProgramViewModel(
+            view,
+            programRepository,
+            featureConfigRepository,
+            dispatcherProvider,
+            matomoAnalyticsController,
+            filterManager,
+            syncStatusController,
+            schedulerProvider,
+            navigateToSingleProgram,
+            selectBiometricsConfig,
+        )
+
+    private fun biometricsConfig(
+        program: String?,
+        orgUnitGroup: String?,
+    ) = BiometricsConfig(
+        orgUnitGroup = orgUnitGroup,
+        projectId = "project-${program ?: orgUnitGroup}",
+        confidenceScoreFilter = null,
+        icon = null,
+        lastVerificationDuration = null,
+        lastDeclinedEnrolDuration = null,
+        program = program,
+        orgUnitLevelAsModuleId = null,
+        ageThresholdMonths = 0,
+        dateOfBirthAttribute = "",
+        biometricsMode = BiometricsMode.full,
+        enableIdentificationForTET = null,
+    )
+}
+
+// EyeSeeTea customization - Biometrics Configuration Selection Per Program Or Org Unit Group
+private class FakeBiometricsConfigRepository(
+    private val configs: List<BiometricsConfig>,
+) : BiometricsConfigRepository {
+    var selectedConfig: BiometricsConfig? = null
+        private set
+
+    override fun sync(): Flow<Unit> = flowOf(Unit)
+
+    override fun getUserOrgUnitGroups(): Flow<List<String>> = flowOf(emptyList())
+
+    override fun getBiometricsConfigs(): Flow<List<BiometricsConfig>> = flowOf(configs)
+
+    override fun saveSelectedConfig(config: BiometricsConfig): Flow<Unit> =
+        flow {
+            selectedConfig = config
+            emit(Unit)
+        }
 }

@@ -1,6 +1,5 @@
 package org.dhis2.mobile.commons.data
 
-import org.dhis2.mobile.commons.model.internal.ValueInfo
 import org.dhis2.mobile.commons.resources.Res
 import org.dhis2.mobile.commons.resources.no
 import org.dhis2.mobile.commons.resources.yes
@@ -8,7 +7,7 @@ import org.hisp.dhis.android.core.D2
 import org.hisp.dhis.android.core.arch.helpers.GeometryHelper
 import org.hisp.dhis.android.core.common.FeatureType
 import org.hisp.dhis.android.core.common.Geometry
-import org.hisp.dhis.android.core.common.ValueType
+import org.hisp.dhis.android.core.maintenance.D2Error
 import org.jetbrains.compose.resources.getString
 
 internal class ValueParserImpl(
@@ -18,21 +17,7 @@ internal class ValueParserImpl(
         uid: String,
         value: String,
     ) = getValueTypeAndOptionSetUid(uid).let { (valueType, optionSetUid) ->
-        ValueInfo(
-            optionSetUid = optionSetUid,
-            valueIsValidOption = valueAsOptionExists(value, optionSetUid.orEmpty()),
-            isMultiText = valueType == ValueType.MULTI_TEXT,
-            isOrganisationUnit = valueType == ValueType.ORGANISATION_UNIT,
-            valueIsAValidOrgUnit = valueAsOrgUnitExist(value),
-            isFile = (valueType == ValueType.IMAGE) or (valueType == ValueType.FILE_RESOURCE),
-            valueIsAValidFile = valueAsFileExists(value),
-            isPercentage = valueType == ValueType.PERCENTAGE,
-            isDate = (valueType == ValueType.DATE) or (valueType == ValueType.AGE),
-            isDateTime = valueType == ValueType.DATETIME,
-            isTime = valueType == ValueType.TIME,
-            isCoordinate = valueType == ValueType.COORDINATE,
-            isBooleanType = valueType == ValueType.BOOLEAN,
-        )
+        getValueInfo(valueType, optionSetUid, value)
     }
 
     override suspend fun valueFromMultiTextAsOptionNames(
@@ -76,13 +61,20 @@ internal class ValueParserImpl(
                 .type(FeatureType.POINT)
                 .build()
 
-        return GeometryHelper.getPoint(geometry).let {
-            "Lat: ${it[1]}\nLong: ${it[0]}"
+        // Only points have a Lat/Long label; polygons and multipolygons are shown as stored.
+        return try {
+            GeometryHelper.getPoint(geometry).let {
+                "Lat: ${it[1]}\nLong: ${it[0]}"
+            }
+        } catch (_: D2Error) {
+            value
         }
     }
 
     override suspend fun valueFromBooleanType(value: String): String =
         if (value == "true") getString(Res.string.yes) else getString(Res.string.no)
+
+    override suspend fun valueFromTrueOnlyType(value: String): String = if (value == "true") getString(Res.string.yes) else ""
 
     override suspend fun valueFromOrgUnitAsOrgUnitName(value: String) =
         d2
@@ -100,6 +92,14 @@ internal class ValueParserImpl(
             .blockingGet()
             ?.name() ?: value
 
+    override suspend fun valueToFilePath(value: String) =
+        d2
+            .fileResourceModule()
+            .fileResources()
+            .uid(value)
+            .blockingGet()
+            ?.path()
+
     private fun getValueTypeAndOptionSetUid(uid: String) =
         trackedEntityAttribute(uid)
             ?.let { Pair(it.valueType(), it.optionSet()?.uid()) }
@@ -107,9 +107,9 @@ internal class ValueParserImpl(
                 ?.let { Pair(it.valueType(), it.optionSet()?.uid()) }
             ?: Pair(null, null)
 
-    private fun valueAsOptionExists(
-        value: String,
+    override suspend fun valueAsOptionExists(
         optionSetUid: String,
+        value: String,
     ): Boolean {
         val optionByCodeExist =
             d2
@@ -148,7 +148,7 @@ internal class ValueParserImpl(
             .uid(uid)
             .blockingGet()
 
-    private fun valueAsFileExists(value: String): Boolean =
+    override suspend fun valueAsFileExists(value: String): Boolean =
         d2
             .fileResourceModule()
             .fileResources()
@@ -157,7 +157,7 @@ internal class ValueParserImpl(
             .one()
             .blockingExists()
 
-    private fun valueAsOrgUnitExist(value: String): Boolean =
+    override suspend fun valueAsOrgUnitExists(value: String): Boolean =
         d2
             .organisationUnitModule()
             .organisationUnits()

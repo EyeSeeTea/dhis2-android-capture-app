@@ -17,6 +17,8 @@ data class SearchResult(
         NO_MORE_RESULTS_OFFLINE,
         NO_RESULTS,
         TOO_MANY_RESULTS,
+
+        // EyeSeeTea customization - Biometric Search Integration
         SEQUENTIAL_SEARCH,
     }
 

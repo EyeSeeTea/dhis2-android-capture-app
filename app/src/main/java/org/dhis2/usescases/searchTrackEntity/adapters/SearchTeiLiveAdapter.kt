@@ -34,7 +34,7 @@ class SearchTeiLiveAdapter(
     private val onDownloadTei: (teiUid: String, enrollmentUid: String?) -> Unit,
     private val onTeiClick: (teiUid: String, enrollmentUid: String?, isOnline: Boolean) -> Unit,
     private val onImageClick: (imagePath: String) -> Unit,
-    // EyeSeetea customization
+    // EyeSeeTea customization - Biometric Duplicate Review And Confirm Identity
     private val onSearchTeiModelClick: (item: SearchTeiModel) -> Unit,
 ) : PagingDataAdapter<SearchTeiModel, RecyclerView.ViewHolder>(SearchAdapterDiffCallback()) {
     private enum class SearchItem {
@@ -43,6 +43,7 @@ class SearchTeiLiveAdapter(
         ONLINE_ERROR,
     }
 
+    // EyeSeeTea customization - Biometric Duplicate Review And Confirm Identity
     // Clear animation when view is detached from window to avoid crash:
     // java.lang.IllegalArgumentException: Tmp detached view should be removed from RecyclerView before it can be recycled
     override fun onViewDetachedFromWindow(holder: RecyclerView.ViewHolder) {
@@ -122,6 +123,7 @@ class SearchTeiLiveAdapter(
                                             it.tei.isOnline,
                                         )
 
+                                        // EyeSeeTea customization - Biometric Duplicate Review And Confirm Identity
                                         onSearchTeiModelClick.invoke(it)
                                     }
                                 },

@@ -193,6 +193,7 @@
                 app:layout_constraintStart_toStartOf="parent"
                 tools:listitem="@layout/item_header_filter" />
 
+            <!-- EyeSeeTea customization - Biometric Search Integration -->
             <androidx.compose.ui.platform.ComposeView
                 android:id="@+id/searchContainer"
                 android:layout_width="0dp"

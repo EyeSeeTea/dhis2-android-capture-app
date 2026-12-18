@@ -11,6 +11,7 @@ interface EnrollmentFormRepository {
 
     fun hasWriteAccess(): Boolean
 
+    // EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form
     fun isTeiInNoOtherProgram(
         teiUid: String,
         programUid: String,

@@ -94,7 +94,7 @@ SHALL NOT prevent verification when the confidence meets the threshold.
 
 #### Scenario: Credential-only match
 - **WHEN** the user manually confirms a candidate that is linked to a credential but whose confidence is below the configured threshold
-- **THEN** no new verification is stored and, unless an earlier verification is still valid, the TEI dashboard shows the verification as failed
+- **THEN** no new verification is stored and the TEI dashboard offers to verify, or shows an earlier verification that is still valid
 
 ### Requirement: Enrollment duplicates offer dashboard or registerLast
 The app SHALL, when enrollment registration returns possible duplicates, let

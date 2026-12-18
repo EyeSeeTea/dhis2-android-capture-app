@@ -22,6 +22,7 @@
         android:layout_height="match_parent"
         android:background="?colorPrimary">
 
+        <!-- EyeSeeTea customization - Biometric Search Integration -->
         <androidx.constraintlayout.widget.ConstraintLayout
             android:id="@+id/mainToolbar"
             android:layout_width="match_parent"
@@ -124,6 +125,7 @@
                 android:orientation="horizontal"
                 app:layout_constraintGuide_end="10dp" />
 
+            <!-- EyeSeeTea customization - Biometric Search Integration -->
             <androidx.core.widget.ContentLoadingProgressBar
                 android:id="@+id/toolbarProgress"
                 style="?android:attr/progressBarStyleHorizontal"
@@ -203,14 +205,14 @@
                 app:layout_constraintTop_toBottomOf="@+id/backdropGuideTop"
                 tools:visibility="visible" />
 
+            <!-- EyeSeeTea customization - Biometric Search Integration -->
             <FrameLayout
                 android:id="@+id/mainComponent"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 app:layout_constraintBottom_toTopOf="@id/navigationBar"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@+id/backdropGuideTop"
-                />
+                app:layout_constraintTop_toBottomOf="@+id/backdropGuideTop" />
 
             <androidx.compose.ui.platform.ComposeView
                 android:id="@+id/navigationBar"

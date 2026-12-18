@@ -162,6 +162,7 @@ public interface UserComponent {
     @NonNull
     SchedulingComponent plus(SchedulingModule schedulingModule);
 
+    // EyeSeeTea customization - Biometric Duplicate Review And Confirm Identity
     @NonNull
     BiometricsDuplicatesDialogComponent plus(@NonNull BiometricsDuplicatesDialogModule biometricsDuplicatesDialogModule);
 }

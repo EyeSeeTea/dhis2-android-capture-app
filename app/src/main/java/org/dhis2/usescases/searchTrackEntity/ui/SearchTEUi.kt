@@ -105,6 +105,7 @@ fun SearchResultUi(
                 uiData = searchResult.uiData as UnableToSearchOutsideData,
             )
 
+        // EyeSeeTea customization - Biometric Search Integration
         SearchResult.SearchResultType.SEQUENTIAL_SEARCH -> NoMoreResults(searchResult.extraData!!)
     }
 }

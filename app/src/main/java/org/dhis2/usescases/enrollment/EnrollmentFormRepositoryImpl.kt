@@ -46,6 +46,7 @@ class EnrollmentFormRepositoryImpl(
             programUid,
         ) == EnrollmentAccess.WRITE_ACCESS
 
+    // EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form
     override fun isTeiInNoOtherProgram(
         teiUid: String,
         programUid: String,

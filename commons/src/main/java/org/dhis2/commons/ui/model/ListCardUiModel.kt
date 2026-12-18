@@ -13,6 +13,6 @@ data class ListCardUiModel(
     val expandLabelText: String,
     val shrinkLabelText: String,
     val onCardCLick: () -> Unit,
-    // EyeSeeTea customization
+    // EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form
     val subTitle: String? = null,
 )

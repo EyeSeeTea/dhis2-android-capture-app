@@ -145,6 +145,16 @@
     <string name="cancel">Annuler</string>
     <string name="ok">Ok</string>
 
+    <!-- Fallbacks for locales without plural rules in Compose resources 1.10 (e.g. rw, tet, tg) -->
+    <string name="enrollment_one">inscription</string>
+    <string name="enrollment_other">inscriptions</string>
+    <string name="org_unit_one">unité d\'organisation</string>
+    <string name="event_one">événement</string>
+    <string name="event_other">événements</string>
+    <!--*******************
+    Info bar labels
+    **********************-->
+    <string name="follow_up">suivi</string>
     <string name="not_synced">Non synchronisé</string>
     <string name="sync">Synchronisation</string>
     <string name="sync_warning">Alerte de synchronisation</string>

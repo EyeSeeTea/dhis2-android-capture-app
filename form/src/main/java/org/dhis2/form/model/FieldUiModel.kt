@@ -115,6 +115,7 @@ interface FieldUiModel {
         fun recyclerViewUiEvents(uiEvent: RecyclerViewUiEvents)
     }
 
+    // EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form
     fun isSection() = this is SectionUiModelImpl
 
     fun isSectionWithFields(): Boolean

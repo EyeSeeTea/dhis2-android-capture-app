@@ -9,6 +9,7 @@ import org.dhis2.commons.viewmodel.DispatcherProvider
 import org.dhis2.mobile.commons.featureconfig.data.FeatureConfigRepository
 import org.dhis2.mobile.sync.domain.SyncStatusController
 import org.dhis2.usescases.biometrics.usecases.SelectBiometricsConfig
+import org.dhis2.usescases.main.NavigateToSingleProgram
 
 @Suppress("UNCHECKED_CAST")
 class ProgramViewModelFactory(
@@ -20,6 +21,8 @@ class ProgramViewModelFactory(
     private val filterManager: FilterManager,
     private val syncStatusController: SyncStatusController,
     private val schedulerProvider: SchedulerProvider,
+    private val navigateToSingleProgram: NavigateToSingleProgram,
+    // EyeSeeTea customization - Biometrics Configuration Selection Per Program Or Org Unit Group
     private val selectBiometricsConfig: SelectBiometricsConfig,
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -32,6 +35,8 @@ class ProgramViewModelFactory(
             filterManager,
             syncStatusController,
             schedulerProvider,
+            navigateToSingleProgram,
+            // EyeSeeTea customization - Biometrics Configuration Selection Per Program Or Org Unit Group
             selectBiometricsConfig,
         ) as T
 }

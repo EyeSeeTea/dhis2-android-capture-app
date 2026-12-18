@@ -81,7 +81,7 @@ class TEIDataContracts {
             programUid: String,
         )
 
-        // Eyeseetea
+        // EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form
         fun launchBiometricsVerification(
             guid: String,
             orgUnitUid: String,

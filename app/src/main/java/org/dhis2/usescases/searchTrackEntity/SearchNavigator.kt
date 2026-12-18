@@ -66,6 +66,7 @@ class SearchNavigator(
         teiUid: String?,
         programUid: String?,
         enrollmentUid: String?,
+        // EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form
         sessionId: String?,
     ) {
         teiUid?.let { searchNavigationConfiguration.openingTEI(it) }
@@ -75,6 +76,7 @@ class SearchNavigator(
                 teiUid,
                 if (enrollmentUid != null) programUid else null,
                 enrollmentUid,
+                // EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form
                 sessionId,
             ),
         )

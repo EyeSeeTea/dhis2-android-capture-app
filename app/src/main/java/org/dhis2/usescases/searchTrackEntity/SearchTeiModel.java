@@ -37,6 +37,11 @@ public class SearchTeiModel{
     @Nullable
     public D2ErrorCode onlineErrorCode;
 
+    @Nullable
+    private String enrollmentLabel;
+    @Nullable
+    private String followUpLabel;
+
     public SearchTeiModel() {
         this.tei = null;
         this.attributeValues = new LinkedHashMap<>();
@@ -151,6 +156,24 @@ public class SearchTeiModel{
         return sortingValue;
     }
 
+    @Nullable
+    public String getEnrollmentLabel() {
+        return enrollmentLabel;
+    }
+
+    public void setEnrollmentLabel(@Nullable String enrollmentLabel) {
+        this.enrollmentLabel = enrollmentLabel;
+    }
+
+    @Nullable
+    public String getFollowUpLabel() {
+        return followUpLabel;
+    }
+
+    public void setFollowUpLabel(@Nullable String followUpLabel) {
+        this.followUpLabel = followUpLabel;
+    }
+
     // EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form
     // Every attribute of the TEI, regardless of displayInList, so search cards can read
     // biometrics and NHIS attributes that the base list would have filtered out.
@@ -167,10 +190,12 @@ public class SearchTeiModel{
     // Returns this TEI's Simprints GUID, so an identification result can be matched against the
     // DHIS2 search results. Reads from allAttributeValues because the biometrics attribute is
     // normally not displayInList and would be missing from attributeValues.
+    // An attribute without a value reaches the search results as "-" (R.string.unknownValue),
+    // which is display text and not a GUID.
     public String biometricsGuid() {
         for (TrackedEntitySearchItemAttributeDomain attr : allAttributeValues.values()) {
             if (biometricAttributeId.equals(attr.getAttribute())) {
-                return attr.getValue();
+                return "-".equals(attr.getValue()) ? null : attr.getValue();
             }
         }
         return null;

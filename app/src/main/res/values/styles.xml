@@ -151,6 +151,7 @@
         <item name="android:dropDownVerticalOffset">4dp</item>
     </style>
 
+    <!-- EyeSeeTea customization - Biometric Duplicate Review And Confirm Identity -->
     <style name="spinner"/>
 
     <style name="primaryCheckBox" parent="Widget.AppCompat.CompoundButton.CheckBox">

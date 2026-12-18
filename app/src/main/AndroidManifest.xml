@@ -193,6 +193,7 @@
             </intent-filter>
         </activity>
     </application>
+    <!-- EyeSeeTea customization - Simprints Data Exchange And Mapping -->
     <queries>
         <package android:name="com.simprints.id" />
     </queries>

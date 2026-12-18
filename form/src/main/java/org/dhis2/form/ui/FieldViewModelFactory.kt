@@ -53,6 +53,7 @@ interface FieldViewModelFactory {
 
     fun createClosingSection(): FieldUiModel
 
+    // EyeSeeTea customization - Biometrics In TEI Cards, TEI Dashboard, Enrollment, And TEI Form
     fun createBiometrics(
         id: String,
         value: String,
