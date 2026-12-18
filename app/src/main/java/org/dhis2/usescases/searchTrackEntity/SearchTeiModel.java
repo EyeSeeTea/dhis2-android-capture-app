@@ -190,10 +190,12 @@ public class SearchTeiModel{
     // Returns this TEI's Simprints GUID, so an identification result can be matched against the
     // DHIS2 search results. Reads from allAttributeValues because the biometrics attribute is
     // normally not displayInList and would be missing from attributeValues.
+    // An attribute without a value reaches the search results as "-" (R.string.unknownValue),
+    // which is display text and not a GUID.
     public String biometricsGuid() {
         for (TrackedEntitySearchItemAttributeDomain attr : allAttributeValues.values()) {
             if (biometricAttributeId.equals(attr.getAttribute())) {
-                return attr.getValue();
+                return "-".equals(attr.getValue()) ? null : attr.getValue();
             }
         }
         return null;
